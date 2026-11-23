@@ -1,14 +1,13 @@
 # WordRAM
 
-A randomized word RAM in Lean 4, with a program logic for proving that programs are correct and
-how long they run.
+A randomized word RAM in Lean 4, with tools for proving that programs are correct and how long
+they run.
 
 The model is small enough to read in one sitting (`WordRAM/Model.lean`, about 270 lines), and it is
 the only part a reader has to trust: a statement such as "there is a program that solves this
 problem in `O(m log m)` steps" is stated against it, and everything else in the library is proved
 from it. The rest of the library is the tooling for proving such statements about large
-algorithms: contracts for procedures, a Hoare-style logic with cost bounds, linking of programs
-proved separately, and probability over the random bits.
+algorithms.
 
 ## The model
 
@@ -35,33 +34,19 @@ halts on `input` with output `out` after `cost` steps.
 
 ## What the library provides
 
-| File | Contents |
-| --- | --- |
-| `WordRAM/Model.lean` | the model: `Expr`, `Stmt`, `Program`, `exec`, `run`, `RunsTo`, `wordSize`, `coins` |
-| `WordRAM/Contract.lean` | `Contract`, `MeetsContract` (for every outcome of the random bits), `MeetsProbContract` (with a failure probability), `Program.HasAt` for programs assembled from modules |
-| `WordRAM/Exec.lean`, `Expr.lean`, `Memory.lean` | execution lemmas, expression evaluation, memory layouts (`ListAt`, `ZeroFrom`) |
-| `WordRAM/Logic.lean` | `Triple`, a Hoare triple with a cost bound; rules for every statement, counter and measure loops (`forRange`, `forUp`, `Triple.loop_measure`), and the bridges `meetsContract_of_triple` and `meetsContract_of_runs`. Its header is a guide to proving a procedure. |
-| `WordRAM/Entry.lean` | from procedure `0` to `RunsTo` (`runsTo_of_entry`), the initial memory, and what fits in a word at `wordSize c input` |
-| `WordRAM/Tactic.lean` | symbolic execution: `wram_step` and `wram_run` step through a body (expressions, overflow side conditions, branches, calls by contract), `wram_cost` closes the cost inequality; `meetsContract_of_rec` for recursive procedures |
-| `WordRAM/DataStructure.lean` | data structures: an abstract state, a hidden representation in memory with a footprint and a potential, and calls in the heap discipline with amortized bounds (`DataStructure`, `DSRep.Implements`) |
-| `WordRAM/Layout.lean` | length-prefixed lists, tables, and `heapContract` for procedures that allocate |
-| `WordRAM/CopyWords.lean` | a verified procedure that copies a block of memory |
-| `WordRAM/LinkDefs.lean`, `Link.lean` | `runner Q c b`: run a whole program `Q`, proved on its own, as a procedure of a larger program (`runner_spec`) |
-| `WordRAM/Coins.lean`, `CoinsFresh.lean` | random words are uniform and independent under `coins` |
-| `WordRAM/ProbRuns.lean`, `Prob.lean` | `ProbTriple`, a Hoare triple with a failure probability, and rules for sequencing and calls |
-| `WordRAM/ProbBridge.lean` | the law of a program's results as a Mathlib `PMF` (`SubLaw`, `ExactSubLaw`) |
+| Part | Where | What it gives |
+| --- | --- | --- |
+| The model | `WordRAM/Model.lean` | programs, runs, cost, word size, random bits |
+| First layer | `WordRAM/*.lean` | contracts, Hoare triples with cost bounds, data structures with amortized bounds, linking, failure probability |
+| Separation logic | `WordRAM/Sep/` | specifications that own memory and hold time credits, a frame rule, failure probability, bridges to and from the first layer |
+| Symbolic executor | `WordRAM/Sep/Tactic.lean` | tactics that step through a procedure and leave the facts that need a real argument |
+| Programs and linking | `WordRAM/Syntax.lean`, `WordRAM/Module.lean` | programs with named variables, procedures linked by name |
+| Costs | `WordRAM/Cost/`, `WordRAM/Fit.lean` | costs up to a constant, values that fit in a word |
+| Standard library | `WordRAM/Std/` | arrays, search, sorting, stacks and queues, union-find, adjacency arrays, breadth-first search, long-number arithmetic |
+| Wide words | `WordRAM/Wide/` | any program for a machine with wider words, run on the model with the same output and failure probability |
 
-A procedure is specified by a contract and proved with the logic. For example,
-`WordRAM/CopyWords.lean` proves
-
-```lean
-theorem copyWords_meetsContract {w : ℕ} {p : Program} {b : ℕ}
-    (hp : p.HasAt b [copyWords]) :
-    MeetsContract w p b (copyWordsContract w)
-```
-
-which holds in every program `p` that has `copyWords` at procedure `b`. Theorems about modules
-are stated this way, so that a program can be assembled from modules proved separately.
+Every rule and every tactic step is a theorem about runs of the model, so none of this adds
+anything to trust. `GUIDE.md` explains how to use each part, with a complete example.
 
 ## Using it
 
