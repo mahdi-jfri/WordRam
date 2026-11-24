@@ -157,6 +157,18 @@ end ReadWord
 
 section CoinsMeasure
 
+/-- The uniform measure on a nonempty finite set is a probability measure. -/
+theorem isProbabilityMeasure_uniformOfFinset {α : Type*} [MeasurableSpace α]
+    [MeasurableSingletonClass α] {s : Finset α} (hs : s.Nonempty) :
+    IsProbabilityMeasure (Measure.uniformOfFinset s) := by
+  classical
+  refine ⟨?_⟩
+  rw [Measure.uniformOfFinset_apply]
+  simp [ENNReal.div_self, hs.card_ne_zero]
+
+instance : IsProbabilityMeasure (Measure.uniformOfFinset (Finset.univ : Finset Bool)) :=
+  isProbabilityMeasure_uniformOfFinset Finset.univ_nonempty
+
 /-- `coins` is a probability measure. -/
 instance isProbabilityMeasure_coins : IsProbabilityMeasure coins := by
   unfold coins
@@ -164,7 +176,7 @@ instance isProbabilityMeasure_coins : IsProbabilityMeasure coins := by
 
 /-- Each individual bit under `coins` is uniformly distributed on `Bool`. -/
 theorem coins_map_eval (i : ℕ) :
-    coins.map (fun ω => ω i) = (PMF.uniformOfFintype Bool).toMeasure :=
+    coins.map (fun ω => ω i) = Measure.uniformOfFinset (Finset.univ : Finset Bool) :=
   Measure.infinitePi_map_eval _ i
 
 /-- Each individual bit equals `b` with probability `1 / 2`. -/
@@ -172,8 +184,8 @@ theorem coins_bit (i : ℕ) (b : Bool) :
     coins {ω | ω i = b} = (2 : ENNReal)⁻¹ := by
   have hev : {ω : ℕ → Bool | ω i = b} = (fun ω => ω i) ⁻¹' {b} := rfl
   rw [hev, ← Measure.map_apply (measurable_pi_apply i) (measurableSet_singleton b),
-    coins_map_eval i, (PMF.uniformOfFintype Bool).toMeasure_apply_singleton b
-      (measurableSet_singleton b), PMF.uniformOfFintype_apply]
+    coins_map_eval i,
+    Measure.uniformOfFinset_apply_singleton_of_mem (Finset.mem_univ b)]
   simp
 
 /-- Pushing `coins` forward along `fun ω i => ω (g i)` for any injective `g` gives `coins`. -/
@@ -320,14 +332,13 @@ theorem coins_prefix_cylinder (q : ℕ) (b : Fin q → Bool) :
   unfold coins
   rw [Measure.infinitePi_pi _ (fun _ _ => MeasurableSet.of_discrete)]
   calc
-    ∏ i ∈ Finset.range q, (PMF.uniformOfFintype Bool).toMeasure
+    ∏ i ∈ Finset.range q, Measure.uniformOfFinset (Finset.univ : Finset Bool)
         (if h : i < q then {b ⟨i, h⟩} else Set.univ)
       = ∏ i ∈ Finset.range q, (2⁻¹ : ENNReal) := by
           refine Finset.prod_congr rfl fun i hi => ?_
           rw [Finset.mem_range] at hi
           simp only [hi, ↓reduceDIte]
-          rw [(PMF.uniformOfFintype Bool).toMeasure_apply_singleton _ (measurableSet_singleton _),
-            PMF.uniformOfFintype_apply]
+          rw [Measure.uniformOfFinset_apply_singleton_of_mem (Finset.mem_univ _)]
           simp
     _ = (2⁻¹ : ENNReal) ^ q := by simp
 
@@ -354,10 +365,9 @@ theorem coins_readWord_eq (pos w k : ℕ) (hk : k < 2 ^ w) :
   unfold coins
   rw [Measure.infinitePi_pi _ (fun _ _ => measurableSet_singleton _)]
   have hprod : ∀ j ∈ s,
-      (PMF.uniformOfFintype Bool).toMeasure (t j) = (2⁻¹ : ENNReal) := by
+      Measure.uniformOfFinset (Finset.univ : Finset Bool) (t j) = (2⁻¹ : ENNReal) := by
     intro j _
-    rw [(PMF.uniformOfFintype Bool).toMeasure_apply_singleton _ (measurableSet_singleton _),
-      PMF.uniformOfFintype_apply]
+    rw [Measure.uniformOfFinset_apply_singleton_of_mem (Finset.mem_univ _)]
     simp
   rw [Finset.prod_congr rfl hprod, Finset.prod_const]
   have hcard : s.card = w := by
@@ -398,7 +408,7 @@ theorem coins_readWord_lt (pos w k : ℕ) (hk : k ≤ 2 ^ w) :
 `Fin (2 ^ w)`. -/
 theorem coins_map_readWord_fin (pos w : ℕ) :
     coins.map (fun ω => (⟨readWord ω pos w, readWord_lt ω pos w⟩ : Fin (2 ^ w))) =
-      (PMF.uniformOfFintype (Fin (2 ^ w))).toMeasure := by
+      Measure.uniformOfFinset (Finset.univ : Finset (Fin (2 ^ w))) := by
   rw [Measure.ext_iff_singleton]
   intro k
   have hm : Measurable (fun ω => (⟨readWord ω pos w, readWord_lt ω pos w⟩ : Fin (2 ^ w))) := by
@@ -413,8 +423,8 @@ theorem coins_map_readWord_fin (pos w : ℕ) :
     rw [hpre]
     exact (measurable_readWord pos w) MeasurableSet.of_discrete
   rw [Measure.map_apply hm (measurableSet_singleton k),
-    (PMF.uniformOfFintype (Fin (2 ^ w))).toMeasure_apply_singleton k (measurableSet_singleton k),
-    PMF.uniformOfFintype_apply, Fintype.card_fin]
+    Measure.uniformOfFinset_apply_singleton_of_mem (Finset.mem_univ k), Finset.card_univ,
+    Fintype.card_fin]
   have hpre : (fun ω => (⟨readWord ω pos w, readWord_lt ω pos w⟩ : Fin (2 ^ w))) ⁻¹' {k} =
       {ω | readWord ω pos w = k.1} := by
     ext ω
@@ -425,14 +435,11 @@ theorem coins_map_readWord_fin (pos w : ℕ) :
 /-- Under `coins`, `readWord · pos w` is uniformly distributed on `Finset.range (2 ^ w)`. -/
 theorem coins_map_readWord (pos w : ℕ) :
     coins.map (fun ω => readWord ω pos w) =
-      (PMF.uniformOfFinset (Finset.range (2 ^ w))
-        (Finset.nonempty_range_iff.mpr (Nat.two_pow_pos w).ne')).toMeasure := by
+      Measure.uniformOfFinset (Finset.range (2 ^ w)) := by
   rw [Measure.ext_iff_singleton]
   intro k
   rw [Measure.map_apply (measurable_readWord pos w) (measurableSet_singleton k),
-    (PMF.uniformOfFinset (Finset.range (2 ^ w))
-      (Finset.nonempty_range_iff.mpr (Nat.two_pow_pos w).ne')).toMeasure_apply_singleton k
-      (measurableSet_singleton k), PMF.uniformOfFinset_apply]
+    Measure.uniformOfFinset_apply_singleton]
   by_cases hk : k < 2 ^ w
   · have hpre : (fun ω => readWord ω pos w) ⁻¹' {k} = {ω | readWord ω pos w = k} := rfl
     rw [hpre, coins_readWord_eq pos w k hk]

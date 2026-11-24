@@ -59,7 +59,7 @@ git = "https://github.com/mahdi-jfri/WordRam.git"
 rev = "main"
 ```
 
-and `import WordRAM`. The package uses Lean `v4.35.0-rc3` and Mathlib at commit `b63f6e8`;
+and `import WordRAM`. The package uses Lean `v4.35.0` and Mathlib at commit `56a0058`;
 a project that requires it must use the same versions.
 
 To build it on its own:

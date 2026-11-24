@@ -264,6 +264,7 @@ def wordSize (c : ℕ) (input : List ℕ) : ℕ :=
 
 /-- The distribution of the random bits: independent bits, each 0 or 1 with probability `1/2`. -/
 noncomputable def coins : MeasureTheory.Measure (ℕ → Bool) :=
-  MeasureTheory.Measure.infinitePi fun _ => (PMF.uniformOfFintype Bool).toMeasure
+  MeasureTheory.Measure.infinitePi fun _ =>
+    MeasureTheory.Measure.uniformOfFinset (Finset.univ : Finset Bool)
 
 end WordRAM
