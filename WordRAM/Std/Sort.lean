@@ -41,7 +41,7 @@ variable {α : Type*}
 theorem drop_eq_cons_iff' {L rest : List α} {k : ℕ} {x : α} (h : L.drop k = x :: rest) :
     ∃ hk : k < L.length, L[k] = x ∧ L.drop (k + 1) = rest := by
   have hk : k < L.length := by
-    by_contra hk; rw [List.drop_of_length_le (by omega)] at h; cases h
+    by_contra hk; rw [List.drop_of_length_le (by wr_omega)] at h; cases h
   rw [List.drop_eq_getElem_cons hk] at h
   obtain ⟨h₁, h₂⟩ := List.cons.inj h
   exact ⟨hk, h₁, h₂⟩
@@ -58,11 +58,11 @@ theorem merge_step_left {xs ys : List α} {le : α → α → Bool} {i j : ℕ}
   · rw [List.drop_eq_getElem_cons hj, List.cons_merge_cons_pos _ _ _ (hle hj),
       ← List.drop_eq_getElem_cons hj] at hM
     obtain ⟨hk, h₁, h₂⟩ := drop_eq_cons_iff' hM
-    exact ⟨hk, h₁, by rw [show i + 1 + j = i + j + 1 by omega]; exact h₂⟩
+    exact ⟨hk, h₁, by rw [show i + 1 + j = i + j + 1 by wr_omega]; exact h₂⟩
   · rw [List.drop_of_length_le hj, List.merge_right] at hM
     obtain ⟨hk, h₁, h₂⟩ := drop_eq_cons_iff' hM
     refine ⟨hk, h₁, ?_⟩
-    rw [show i + 1 + j = i + j + 1 by omega, h₂, List.drop_of_length_le hj, List.merge_right]
+    rw [show i + 1 + j = i + j + 1 by wr_omega, h₂, List.drop_of_length_le hj, List.merge_right]
 
 /-- A step of a merge that takes the next element of the right list. -/
 theorem merge_step_right {xs ys : List α} {le : α → α → Bool} {i j : ℕ}
@@ -89,7 +89,7 @@ theorem merge_set_left {xs ys zs : List α} {le : α → α → Bool} {i j : ℕ
     ((xs.merge ys le).take (i + j) ++ zs.drop (i + j)).set (i + j) xs[i] =
       (xs.merge ys le).take (i + 1 + j) ++ zs.drop (i + 1 + j) := by
   obtain ⟨hk, hv, -⟩ := merge_step_left hM hi hle
-  rw [set_take_append_drop hk hz hv, show i + 1 + j = i + j + 1 by omega]
+  rw [set_take_append_drop hk hz hv, show i + 1 + j = i + j + 1 by wr_omega]
 
 /-- The store of a step that takes from the right list. -/
 theorem merge_set_right {xs ys zs : List α} {le : α → α → Bool} {i j : ℕ}
@@ -156,16 +156,16 @@ theorem merge_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some m
         Assn.list d ((xs.merge ys).take (q.1 + q.2) ++ zs.drop (q.1 + q.2))]⟩ : SInv))
     (fun q => xs.length + ys.length - (q.1 + q.2)) from (0, 0) with ⟨i, j⟩
   · sep_run
-    · exact merge_set_right hinv_2 hcond_2 (fun _ => by simp; omega) (by omega)
-    · exact (merge_step_right hinv_2 hcond_2 fun _ => by simp; omega).2.2
-    · exact merge_set_left hinv_2 hcond_1 (fun _ => by simpa using hcond_3) (by omega)
+    · exact merge_set_right hinv_2 hcond_2 (fun _ => by simp; wr_omega) (by wr_omega)
+    · exact (merge_step_right hinv_2 hcond_2 fun _ => by simp; wr_omega).2.2
+    · exact merge_set_left hinv_2 hcond_1 (fun _ => by simpa using hcond_3) (by wr_omega)
     · exact (merge_step_left hinv_2 hcond_1 fun _ => by simpa using hcond_3).2.2
-    · exact merge_set_left hinv_2 hcond_1 (fun _ => by omega) (by omega)
-    · exact (merge_step_left hinv_2 hcond_1 fun _ => by omega).2.2
-    · exact merge_set_right hinv_2 (by omega) (fun _ => by omega) (by omega)
-    · exact (merge_step_right hinv_2 (by omega) fun _ => by omega).2.2
+    · exact merge_set_left hinv_2 hcond_1 (fun _ => by wr_omega) (by wr_omega)
+    · exact (merge_step_left hinv_2 hcond_1 fun _ => by wr_omega).2.2
+    · exact merge_set_right hinv_2 (by wr_omega) (fun _ => by wr_omega) (by wr_omega)
+    · exact (merge_step_right hinv_2 (by wr_omega) fun _ => by wr_omega).2.2
   · sep_run
-    exact take_append_drop_eq (by omega) (by omega)
+    exact take_append_drop_eq (by wr_omega) (by wr_omega)
 
 theorem merge_meetsO {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some merge) :
     MeetsO w p f (mergeSpec w) fun x _ => x.1.length + x.2.1.length + 1 :=
@@ -209,15 +209,15 @@ def msortCost (Km Kc n : ℕ) : ℕ := (3 * (Km + Kc) + 50) * (n * Nat.clog 2 n 
 
 theorem le_msortCost (Km Kc n : ℕ) : 40 ≤ msortCost Km Kc n := by
   unfold msortCost
-  exact le_trans (by omega) (Nat.le_mul_of_pos_right _ (by omega))
+  exact le_trans (by wr_omega) (Nat.le_mul_of_pos_right _ (by wr_omega))
 
 /-- Splitting `n ≥ 2` into `n - n / 2` and `n / 2` lowers `Nat.clog 2` by one on the larger
 part, so the two halves cost `n` less than `n * Nat.clog 2 n`. -/
 theorem clog_split {n : ℕ} (hn : 2 ≤ n) :
     (n - n / 2) * Nat.clog 2 (n - n / 2) + n / 2 * Nat.clog 2 (n / 2) + n ≤ n * Nat.clog 2 n := by
   have h₁ : Nat.clog 2 n = Nat.clog 2 (n - n / 2) + 1 := by
-    rw [Nat.clog_of_two_le (by norm_num) hn, show (n + 2 - 1) / 2 = n - n / 2 by omega]
-  have h₂ : Nat.clog 2 (n / 2) ≤ Nat.clog 2 (n - n / 2) := Nat.clog_mono_right 2 (by omega)
+    rw [Nat.clog_of_two_le (by norm_num) hn, show (n + 2 - 1) / 2 = n - n / 2 by wr_omega]
+  have h₂ : Nat.clog 2 (n / 2) ≤ Nat.clog 2 (n - n / 2) := Nat.clog_mono_right 2 (by wr_omega)
   rw [h₁]
   have h₃ : n / 2 * Nat.clog 2 (n / 2) ≤ n / 2 * Nat.clog 2 (n - n / 2) :=
     Nat.mul_le_mul_left _ h₂
@@ -225,7 +225,7 @@ theorem clog_split {n : ℕ} (hn : 2 ≤ n) :
       n * Nat.clog 2 (n - n / 2) := by
     rw [← Nat.add_mul, Nat.sub_add_cancel (Nat.div_le_self n 2)]
   rw [Nat.mul_add, Nat.mul_one]
-  omega
+  wr_omega
 
 /-- The recursion of the cost of `msort`: two halves, a merge, a copy, and `47` steps. -/
 theorem msortCost_step {n : ℕ} (Km Kc : ℕ) (hn : 2 ≤ n) :
@@ -233,20 +233,20 @@ theorem msortCost_step {n : ℕ} (Km Kc : ℕ) (hn : 2 ≤ n) :
       msortCost Km Kc n := by
   have hs := clog_split hn
   unfold msortCost
-  set C := 3 * (Km + Kc) + 50
-  set k := n - n / 2
-  set l := n / 2
-  have hkl : k + l = n := by omega
+  wr_set C := 3 * (Km + Kc) + 50
+  wr_set k := n - n / 2
+  wr_set l := n / 2
+  have hkl : k + l = n := by wr_omega
   have hc : (Km + Kc) * (n + 1) + 47 ≤ C * (n - 1) := by
-    have : n + 1 ≤ 3 * (n - 1) := by omega
+    have : n + 1 ≤ 3 * (n - 1) := by wr_omega
     have : (Km + Kc) * (n + 1) ≤ (Km + Kc) * (3 * (n - 1)) := Nat.mul_le_mul_left _ this
-    have : 50 ≤ 50 * (n - 1) := by omega
-    simp only [C]; nlinarith
+    have : 50 ≤ 50 * (n - 1) := by wr_omega
+    simp only [C]; wr_nlinarith
   have : C * (k * Nat.clog 2 k + 2 * k + 1) + C * (l * Nat.clog 2 l + 2 * l + 1) + C * (n - 1) ≤
       C * (n * Nat.clog 2 n + 2 * n + 1) := by
     rw [← Nat.mul_add, ← Nat.mul_add]
-    exact Nat.mul_le_mul_left _ (by omega)
-  nlinarith
+    exact Nat.mul_le_mul_left _ (by wr_omega)
+  wr_nlinarith
 
 attribute [irreducible] msortCost
 
@@ -262,7 +262,7 @@ theorem mergeSort_halves {α : Type*} {le : α → α → Bool} (xs : List α) {
     (hk : k = xs.length - xs.length / 2) :
     ((xs.take k).mergeSort le).merge ((xs.drop k).mergeSort le) le = xs.mergeSort le := by
   conv_rhs => rw [← List.take_append_drop k xs]
-  rw [List.mergeSort_append] <;> simp <;> omega
+  rw [List.mergeSort_append] <;> simp <;> wr_omega
 
 theorem msort_meets {w : ℕ} {p : Program} {f mg cp Km Kc : ℕ}
     (hp : p.procs[f]? = some (msort mg cp f))
@@ -277,20 +277,22 @@ theorem msort_meets {w : ℕ} {p : Program} {f mg cp Km Kc : ℕ}
     sep_run
   · sep_step
     sep_step
-    sep_apply list_split a (xs := xs) (h := m) (by omega)
-    sep_apply list_split t (xs := bs) (h := m) (by omega)
+    sep_apply list_split a (xs := xs) (h := m) (by wr_omega)
+    sep_apply list_split t (xs := bs) (h := m) (by wr_omega)
     sep_step
     sep_step
-    sep_apply list_join t (xs := bs_1) (ys := bs_2) (h := m) (by simp at *; omega)
+    sep_apply list_join t (xs := bs_1) (ys := bs_2) (h := m) (by simp at *; wr_omega)
     sep_step
     sep_apply list_join a (h := m) h_8.symm
     sep_run
     · exact mergeSort_halves xs hm
     · have := msortCost_step Km Kc hcond
       simp only [sep_len]
-      rw [show min m xs.length = xs.length - xs.length / 2 by omega,
-        show xs.length - m = xs.length / 2 by omega, Nat.sub_add_cancel (Nat.div_le_self _ _)]
-      omega
+      rw [show min m xs.length = xs.length - xs.length / 2 by wr_omega,
+        show xs.length - m = xs.length / 2 by wr_omega, Nat.sub_add_cancel (Nat.div_le_self _ _)]
+      wr_omega
+    -- the pointers of the second halves fit in a word
+    all_goals simp only [sep_len] at * <;> wr_omega
 
 theorem msort_meetsO {w : ℕ} {p : Program} {f mg cp : ℕ}
     (hp : p.procs[f]? = some (msort mg cp f))
@@ -304,14 +306,14 @@ theorem msort_meetsO {w : ℕ} {p : Program} {f mg cp : ℕ}
   dsimp only
   calc _ ≤ (3 * (Km + Kc) + 50) *
         (2 * (xa.1.1.length * Nat.clog 2 xa.1.1.length + xa.1.1.length + 1)) :=
-      Nat.mul_le_mul_left _ (by omega)
+      Nat.mul_le_mul_left _ (by wr_omega)
     _ = _ := by ring
 
 /-- `List.mergeSort` gives a sorted permutation. -/
 theorem mergeSort_sorted_perm (xs : List ℕ) :
     xs.mergeSort.Pairwise (· ≤ ·) ∧ xs.mergeSort.Perm xs :=
   ⟨(List.pairwise_mergeSort (le := fun a b => decide (a ≤ b))
-    (fun a b c hab hbc => by simp at hab hbc ⊢; omega) (fun a b => by simp; omega) xs).imp
+    (fun a b c hab hbc => by simp at hab hbc ⊢; wr_omega) (fun a b => by simp; wr_omega) xs).imp
       (by simp), List.mergeSort_perm xs _⟩
 
 /-! ### Sorting with a buffer from the tank -/
@@ -400,7 +402,7 @@ theorem destutter_take_succ {xs : List α} {i : ℕ} (hi : 1 ≤ i) (hn : i < xs
   have t : ∀ k (hk : k < xs.length), xs.take (k + 1) = xs.take k ++ [xs[k]] := fun k hk => by
     rw [List.take_add_one, List.getElem?_eq_getElem hk]; rfl
   have e₂ : xs.take i = xs.take (i - 1) ++ [xs[i - 1]] := by
-    have := t (i - 1) (by omega); rwa [Nat.sub_add_cancel hi] at this
+    have := t (i - 1) (by wr_omega); rwa [Nat.sub_add_cancel hi] at this
   have e₁ : xs.take (i + 1) = xs.take (i - 1) ++ [xs[i - 1], xs[i]] := by
     rw [t i hn, e₂, List.append_assoc]; rfl
   rw [e₁, e₂]
@@ -426,16 +428,16 @@ theorem getElem_dedupPrefix_append {xs : List α} {i : ℕ} (hi : i < xs.length)
     (h : i < (dedupPrefix xs i ++ xs.drop (dedupPrefix xs i).length).length) :
     (dedupPrefix xs i ++ xs.drop (dedupPrefix xs i).length)[i] = xs[i] := by
   have hl := dedupPrefix_length_le xs i
-  rw [List.getElem_append_right (by omega), List.getElem_drop]
-  congr 1; omega
+  rw [List.getElem_append_right (by wr_omega), List.getElem_drop]
+  congr 1; wr_omega
 
 /-- The store of a new value at the end of the kept prefix. -/
 theorem set_dedupPrefix_append {xs : List α} {i : ℕ} (hi : i < xs.length) {v : α} :
     (dedupPrefix xs i ++ xs.drop (dedupPrefix xs i).length).set (dedupPrefix xs i).length v =
       (dedupPrefix xs i ++ [v]) ++ xs.drop ((dedupPrefix xs i).length + 1) := by
   have hl := dedupPrefix_length_le xs i
-  rw [List.set_append_right _ _ (by omega), Nat.sub_self,
-    List.drop_eq_getElem_cons (by omega : (dedupPrefix xs i).length < xs.length)]
+  rw [List.set_append_right _ _ (by wr_omega), Nat.sub_self,
+    List.drop_eq_getElem_cons (by wr_omega : (dedupPrefix xs i).length < xs.length)]
   simp only [List.set_cons_zero, List.append_assoc, List.singleton_append]
 
 theorem dedupPrefix_succ_eq {xs : List α} {i : ℕ} (hi : 1 ≤ i) (hn : i < xs.length)
@@ -486,7 +488,7 @@ theorem dedup_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some d
     · have hl := dedupPrefix_length_le xs i
       have hy := getElem_dedupPrefix_append (xs := xs) (i := i) hhi
       have hg : xs.getD i 0 = xs[i] := List.getD_eq_getElem _ _ hhi
-      have hg' : xs.getD (i - 1) 0 = xs[i - 1] := List.getD_eq_getElem _ _ (by omega)
+      have hg' : xs.getD (i - 1) 0 = xs[i - 1] := List.getD_eq_getElem _ _ (by wr_omega)
       sep_run
       · rw [dedupPrefix_succ_eq hinv hhi (by rw [← hg', ← hcond_1, hy_1, hy])]
       · rw [dedupPrefix_succ_eq hinv hhi (by rw [← hg', ← hcond_1, hy_1, hy])]

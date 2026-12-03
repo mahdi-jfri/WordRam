@@ -59,8 +59,8 @@ theorem shl1_carry_le {b : ℕ} {xs : List ℕ} (h : Limbs b xs) {c : ℕ} (hc :
     (hi : i ≤ xs.length) : (2 * Nat.ofDigits (2 ^ b) (xs.take i) + c) / 2 ^ (b * i) ≤ 1 := by
   have hA := ofDigits_take_lt h hi
   have := (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos (b * i))).2
-    (show 2 * Nat.ofDigits (2 ^ b) (xs.take i) + c < 2 * 2 ^ (b * i) by omega)
-  omega
+    (show 2 * Nat.ofDigits (2 ^ b) (xs.take i) + c < 2 * 2 ^ (b * i) by wr_omega)
+  wr_omega
 
 /-- **One step of the doubling.** The new limb, the new carry, and a bound. -/
 theorem shl1_step {b : ℕ} {xs : List ℕ} (h : Limbs b xs) {c : ℕ} (hc : c ≤ 1) {i : ℕ}
@@ -78,7 +78,7 @@ theorem shl1_step {b : ℕ} {xs : List ℕ} (h : Limbs b xs) {c : ℕ} (hc : c �
   have hsplit : Nat.ofDigits (2 ^ b) xs = Nat.ofDigits (2 ^ b) (xs.take (i + 1)) +
       2 ^ (b * i) * (2 ^ b * Nat.ofDigits (2 ^ b) (xs.drop (i + 1))) := by
     conv_lhs => rw [← List.take_append_drop (i + 1) xs]
-    rw [Nat.ofDigits_append, List.length_take, Nat.min_eq_left (by omega), ← pow_mul, Nat.mul_succ,
+    rw [Nat.ofDigits_append, List.length_take, Nat.min_eq_left (by wr_omega), ← pow_mul, Nat.mul_succ,
       pow_add, Nat.mul_assoc]
   have hW : (2 * Nat.ofDigits (2 ^ b) (xs.take (i + 1)) + c) / 2 ^ (b * i) =
       xs[i] * 2 + (2 * Nat.ofDigits (2 ^ b) (xs.take i) + c) / 2 ^ (b * i) := by
@@ -86,7 +86,7 @@ theorem shl1_step {b : ℕ} {xs : List ℕ} (h : Limbs b xs) {c : ℕ} (hc : c �
       2 * Nat.ofDigits (2 ^ b) (xs.take i) + c + 2 ^ (b * i) * (2 * xs[i]) by ring,
       Nat.add_mul_div_left _ _ (Nat.two_pow_pos _)]
     ring
-  refine ⟨?_, ?_, by omega⟩
+  refine ⟨?_, ?_, by wr_omega⟩
   · rw [hsplit, ← hW, show 2 * (Nat.ofDigits (2 ^ b) (xs.take (i + 1)) +
         2 ^ (b * i) * (2 ^ b * Nat.ofDigits (2 ^ b) (xs.drop (i + 1)))) + c =
       2 * Nat.ofDigits (2 ^ b) (xs.take (i + 1)) + c +
@@ -112,11 +112,11 @@ theorem limbsShl1_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = so
   · obtain ⟨hmod, hdiv, hlt⟩ := shl1_step h_1 h hhi
     have hs := set_toLimbs (b := b) (V := 2 * Nat.ofDigits (2 ^ b) xs + c) (zs := xs) hhi
     have hx := getElem_toLimbs_append_drop (b := b) (V := 2 * Nat.ofDigits (2 ^ b) xs + c) hhi
-      (by simp [length_toLimbs]; omega)
+      (by simp [length_toLimbs]; wr_omega)
     sep_run
     rw [hx]
     have := Nat.lt_of_le_of_lt (Nat.le_add_right _ _) hlt
-    omega
+    wr_omega
   · have hl := toLimbs_append_drop (b := b) (V := 2 * Nat.ofDigits (2 ^ b) xs + c) (zs := xs) rfl
     have hv := ofDigits_toLimbs b xs.length (2 * Nat.ofDigits (2 ^ b) xs + c)
     have hL := limbs_toLimbs b xs.length (2 * Nat.ofDigits (2 ^ b) xs + c)
@@ -135,7 +135,7 @@ theorem bit_of_limb {b : ℕ} (hb : 0 < b) {xs : List ℕ} (h : Limbs b xs) {t :
   generalize Nat.ofDigits (2 ^ b) xs = X
   rw [show 2 ^ b = 2 ^ (t % b) * 2 ^ (b - t % b) by rw [← pow_add, Nat.add_sub_cancel' hs.le],
     Nat.mod_mul_right_div_self,
-    Nat.mod_mod_of_dvd _ (dvd_pow_self 2 (by omega : b - t % b ≠ 0)), Nat.div_div_eq_div_mul,
+    Nat.mod_mod_of_dvd _ (dvd_pow_self 2 (by wr_omega : b - t % b ≠ 0)), Nat.div_div_eq_div_mul,
     ← pow_add, Nat.div_add_mod]
 
 /-- The bits from `t` on are twice the bits from `t + 1` on, plus bit `t`. -/
@@ -155,21 +155,21 @@ theorem divStep_sub {H Y d M T u : ℕ} (hY : Y ≠ 0) (hd : d ≤ 1) (hYM : Y <
   have hR := Nat.mod_lt H (Nat.pos_of_ne_zero hY)
   have hq := Nat.div_add_mod H Y
   have hV := Nat.div_add_mod (2 * (H % Y) + d) M
-  have hVM := Nat.mod_lt (2 * (H % Y) + d) (show 0 < M by omega)
+  have hVM := Nat.mod_lt (2 * (H % Y) + d) (show 0 < M by wr_omega)
   generalize H % Y = R at *
   generalize H / Y = q at *
   generalize (2 * R + d) / M = c at *
   generalize (2 * R + d) % M = r at *
   have hc1 : c ≤ 1 := by
     by_contra hc2
-    have : M * 2 ≤ M * c := Nat.mul_le_mul_left _ (by omega)
-    omega
+    have : M * 2 ≤ M * c := Nat.mul_le_mul_left _ (by wr_omega)
+    wr_omega
   have hT' : T + Y = 2 * R + d := by
     rcases Nat.le_one_iff_eq_zero_or_eq_one.1 hc1 with rfl | rfl <;>
-      rcases Nat.le_one_iff_eq_zero_or_eq_one.1 hu with rfl | rfl <;> omega
+      rcases Nat.le_one_iff_eq_zero_or_eq_one.1 hu with rfl | rfl <;> wr_omega
   have e : Y * (2 * q + 1) = 2 * (Y * q) + Y := by ring
   have := (Nat.div_mod_unique (Nat.pos_of_ne_zero hY)).2
-    (show T + Y * (2 * q + 1) = 2 * H + d ∧ T < Y by omega)
+    (show T + Y * (2 * q + 1) = 2 * H + d ∧ T < Y by wr_omega)
   exact ⟨this.2.symm, this.1⟩
 
 /-- **The other turns.** If `Y = 0`, or if `Y ≠ 0` and the borrow is larger than the bit that
@@ -183,7 +183,7 @@ theorem divStep_keep {H Y d M T u : ℕ} (hYM : Y < M) (hH : 2 * H + d < M)
     exact ⟨Nat.mod_eq_of_lt hH, trivial⟩
   · have hq := Nat.div_add_mod H Y
     have hV := Nat.div_add_mod (2 * (H % Y) + d) M
-    have hVM := Nat.mod_lt (2 * (H % Y) + d) (show 0 < M by omega)
+    have hVM := Nat.mod_lt (2 * (H % Y) + d) (show 0 < M by wr_omega)
     have hR : 0 < Y → H % Y < Y := Nat.mod_lt H
     generalize H % Y = R at *
     generalize H / Y = q at *
@@ -191,21 +191,21 @@ theorem divStep_keep {H Y d M T u : ℕ} (hYM : Y < M) (hH : 2 * H + d < M)
     generalize (2 * R + d) % M = r at *
     have hu : u ≤ 1 := by
       by_contra hu
-      have : 2 * M ≤ u * M := Nat.mul_le_mul_right _ (by omega)
-      omega
+      have : 2 * M ≤ u * M := Nat.mul_le_mul_right _ (by wr_omega)
+      wr_omega
     have hY : Y ≠ 0 := by
       rintro rfl
-      have : M ≤ u * M := Nat.le_mul_of_pos_left M (by omega)
-      omega
+      have : M ≤ u * M := Nat.le_mul_of_pos_left M (by wr_omega)
+      wr_omega
     have hR := hR (Nat.pos_of_ne_zero hY)
     have hlt : r = 2 * R + d ∧ 2 * R + d < Y := by
       rcases Nat.le_one_iff_eq_zero_or_eq_one.1 hu with rfl | rfl
-      · omega
-      · obtain rfl : c = 0 := by omega
-        omega
+      · wr_omega
+      · obtain rfl : c = 0 := by wr_omega
+        wr_omega
     have e : Y * (2 * q) = 2 * (Y * q) := by ring
     have := (Nat.div_mod_unique (Nat.pos_of_ne_zero hY)).2
-      (show r + Y * (2 * q) = 2 * H + d ∧ r < Y by omega)
+      (show r + Y * (2 * q) = 2 * H + d ∧ r < Y by wr_omega)
     exact ⟨this.2.symm, this.1⟩
 
 /-- Adding `e` to the digit `j` of a list adds `B ^ j * e` to its value. -/
@@ -226,10 +226,10 @@ theorem mul_pow_mod_add_lt {m s b : ℕ} (hs : s < b) : m * 2 ^ (s + 1) % 2 ^ b 
   have hb : 2 ^ b = 2 ^ (b - (s + 1)) * 2 ^ (s + 1) := by rw [← pow_add, Nat.sub_add_cancel hs]
   rw [hb, Nat.mul_mod_mul_right]
   have h1 := Nat.mod_lt m (Nat.two_pow_pos (b - (s + 1)))
-  have h2 := Nat.mul_le_mul_right (2 ^ (s + 1)) (show m % 2 ^ (b - (s + 1)) + 1 ≤ 2 ^ (b - (s + 1)) by omega)
+  have h2 := Nat.mul_le_mul_right (2 ^ (s + 1)) (show m % 2 ^ (b - (s + 1)) + 1 ≤ 2 ^ (b - (s + 1)) by wr_omega)
   rw [Nat.add_mul, Nat.one_mul] at h2
-  have h3 : 2 ^ s < 2 ^ (s + 1) := Nat.pow_lt_pow_right (by norm_num) (by omega)
-  omega
+  have h3 : 2 ^ s < 2 ^ (s + 1) := Nat.pow_lt_pow_right (by norm_num) (by wr_omega)
+  wr_omega
 
 /-- **Setting bit `t` of the quotient.** The list `qs` holds a multiple of `2 ^ (t + 1)`; adding
 `2 ^ (t % b)` to its limb `t / b` keeps it a limb, and adds `2 ^ t` to the value. -/
@@ -242,7 +242,7 @@ theorem quot_set_bit {b : ℕ} (hb : 0 < b) {qs : List ℕ} (h : Limbs b qs) {t 
   have hlt : qs[t / b] + 2 ^ (t % b) < 2 ^ b := by
     rw [getElem_eq_limb h ht, hq,
       show m * 2 ^ (t + 1) = m * 2 ^ (t % b + 1) * 2 ^ (b * (t / b)) by
-        rw [Nat.mul_assoc, ← pow_add]; congr 2; omega,
+        rw [Nat.mul_assoc, ← pow_add]; congr 2; wr_omega,
       Nat.mul_div_cancel _ (Nat.two_pow_pos _)]
     exact mul_pow_mod_add_lt hs
   refine ⟨hlt, fun x hx => ?_, ?_⟩
@@ -309,7 +309,7 @@ theorem limbsDivMod_meets {w : ℕ} {p : Program} {f isz shl sub cp Kz Kh Ks Kc 
   sep_enter ⟨b, xs, ys, ts⟩
   have h2b := two_le_pow h_4
   have h2bw := pow_lt_pow_w h_4 h_5
-  have hw : 1 < 2 ^ w := by omega
+  have hw : 1 < 2 ^ w := by wr_omega
   have hXM := ofDigits_lt_pow h_2
   have hYM := ofDigits_lt_pow h_3
   rw [h] at hYM
@@ -335,9 +335,9 @@ theorem limbsDivMod_meets {w : ℕ} {p : Program} {f isz shl sub cp Kz Kh Ks Kc 
       Assn.list pt x.2.2.2.1]⟩ : SInv))
     (fun x => x.1) from (b * xs.length, List.replicate xs.length 0, List.replicate xs.length 0,
       ts, 0, 0, 0) with ⟨t, rs, qs, ts', d, c, u⟩
-  · obtain ⟨t, rfl⟩ : ∃ t', t = t' + 1 := ⟨t - 1, by omega⟩
-    have htb : t / b < xs.length := (Nat.div_lt_iff_lt_mul (by omega)).2 (by rw [Nat.mul_comm]; omega)
-    have hbit := bit_of_limb (by omega) h_2 htb
+  · obtain ⟨t, rfl⟩ : ∃ t', t = t' + 1 := ⟨t - 1, by wr_omega⟩
+    have htb : t / b < xs.length := (Nat.div_lt_iff_lt_mul (by wr_omega)).2 (by rw [Nat.mul_comm]; wr_omega)
+    have hbit := bit_of_limb (by wr_omega) h_2 htb
     have hd1 : (xs[t / b] >>> (t % b)) % 2 ≤ 1 := Nat.le_of_lt_succ (Nat.mod_lt _ (by norm_num))
     sep_step
     sep_step
@@ -351,7 +351,7 @@ theorem limbsDivMod_meets {w : ℕ} {p : Program} {f isz shl sub cp Kz Kh Ks Kc 
     generalize subLimbs b L ys = T at *
     rw [← hu_1] at h_13 h_16
     rw [h_12, hLlen, ← pow_mul, ← hinv_1, hinv_3, hinv_1] at h_16
-    have hc2 : c_1 + 1 < 2 ^ w := by have := hc_1 ▸ h_10; omega
+    have hc2 : c_1 + 1 < 2 ^ w := by have := hc_1 ▸ h_10; wr_omega
     rw [hinv_3, hinv_1] at hc_1
     have hTM := ofDigits_lt_pow h_14
     rw [hlenT] at hTM
@@ -365,10 +365,10 @@ theorem limbsDivMod_meets {w : ℕ} {p : Program} {f isz shl sub cp Kz Kh Ks Kc 
     · have hY0 : Nat.ofDigits (2 ^ b) ys ≠ 0 := by simpa using hcond_1
       sep_step
       · obtain ⟨e₁, e₂⟩ := divStep_sub hY0 hd2 hYM h_16 h_13 (by rw [← hc_1]; exact hcond_2)
-        obtain ⟨hqb, hql, hqv⟩ := quot_set_bit (by omega) hinv_5 (by omega) hinv_6
-        have hqw : qs[t / b] + 2 ^ (t % b) < 2 ^ w := by omega
-        have hsw : 2 ^ (t % b) < 2 ^ w := by omega
-        have hsw' : 1 <<< (t % b) < 2 ^ w := by rw [Nat.one_shiftLeft]; omega
+        obtain ⟨hqb, hql, hqv⟩ := quot_set_bit (by wr_omega) hinv_5 (by wr_omega) hinv_6
+        have hqw : qs[t / b] + 2 ^ (t % b) < 2 ^ w := by wr_omega
+        have hsw : 2 ^ (t % b) < 2 ^ w := by wr_omega
+        have hsw' : 1 <<< (t % b) < 2 ^ w := by rw [Nat.one_shiftLeft]; wr_omega
         have hTv : Nat.ofDigits (2 ^ b) T = Nat.ofDigits (2 ^ b) xs / 2 ^ t % Nat.ofDigits (2 ^ b) ys := by
           rw [hH']; exact e₁
         have hqv' : Nat.ofDigits (2 ^ b) (qs.set (t / b) (qs[t / b] + 2 ^ (t % b))) =
@@ -378,7 +378,7 @@ theorem limbsDivMod_meets {w : ℕ} {p : Program} {f isz shl sub cp Kz Kh Ks Kc 
         sep_step
         simp only [hlenT]
         sep_run
-      · obtain ⟨k₁, k₂⟩ := divStep_keep hYM hHM h_16 hTM (Or.inr (by rw [← hc_1]; omega))
+      · obtain ⟨k₁, k₂⟩ := divStep_keep hYM hHM h_16 hTM (Or.inr (by rw [← hc_1]; wr_omega))
         have hLv : Nat.ofDigits (2 ^ b) L = Nat.ofDigits (2 ^ b) xs / 2 ^ t % Nat.ofDigits (2 ^ b) ys := by
           rw [h_12, hinv_3, hinv_1, hH']; exact k₁
         have hqv : Nat.ofDigits (2 ^ b) qs =
@@ -403,7 +403,7 @@ theorem limbsDivMod_meets {w : ℕ} {p : Program} {f isz shl sub cp Kz Kh Ks Kc 
     have hqL := limbs_toLimbs b xs.length (Nat.ofDigits (2 ^ b) xs / Nat.ofDigits (2 ^ b) ys)
     have hrL := limbs_toLimbs b xs.length (Nat.ofDigits (2 ^ b) xs % Nat.ofDigits (2 ^ b) ys)
     sep_run
-  · simp only [limbsDivModCost, h]; push_cast; ring_nf; omega
+  · simp only [limbsDivModCost, h]; push_cast; ring_nf; wr_omega
   · rw [hrv, hX0]; simp
   · rw [hrv, hX0]; simp
 
@@ -411,7 +411,7 @@ theorem limbsDivMod_meets {w : ℕ} {p : Program} {f isz shl sub cp Kz Kh Ks Kc 
 
 theorem limbsShl1_meetsO {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some limbsShl1) :
     MeetsO w p f (limbsShl1Spec w) fun x _ => x.2.1.length + 1 :=
-  MeetsO.of_meets (limbsShl1_meets hp) ⟨50, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsShl1_meets hp) ⟨50, fun _ => by dsimp only; wr_omega⟩
 
 /-- Long division takes `O(b * k * (k + 1) + k + 1)` steps: `b * k` turns, each with calls that
 take `O(k + 1)` steps. -/
@@ -433,12 +433,12 @@ theorem limbsDivMod_meetsO {w : ℕ} {p : Program} {f isz shl sub cp : ℕ}
   dsimp only
   generalize xa.1.2.1.length = k
   generalize xa.1.1 = b
-  have hA : b * k ≤ b * k * (k + 1) := Nat.le_mul_of_pos_right _ (by omega)
+  have hA : b * k ≤ b * k * (k + 1) := Nat.le_mul_of_pos_right _ (by wr_omega)
   rw [show b * k * ((Kh + Ks + Kc) * (k + 1) + 80) = (Kh + Ks + Kc) * (b * k * (k + 1)) + 80 * (b * k)
     by ring]
   generalize b * k * (k + 1) = A at *
   generalize b * k = B at *
-  nlinarith
+  wr_nlinarith
 
 /-- The procedures of this file, by name. `limbsDivMod` calls `limbsIsZero` of
 `limbsBitsMod`, `limbsShl1`, `limbsSub` of `limbsMod`, and `copy` of `arrayMod`. -/

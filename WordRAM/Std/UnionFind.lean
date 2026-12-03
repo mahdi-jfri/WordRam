@@ -91,8 +91,8 @@ theorem classSize_link {n : ℕ} {S : ℕ → ℕ} {rx ry : ℕ} (hne : rx ≠ r
     · exact Finset.disjoint_filter.2 fun z _ h₁ h₂ => hne (h₁.symm.trans h₂)
   · subst h₂
     rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-    intro z _; beta_reduce; split_ifs <;> omega
-  · congr 1; ext z; simp only [Finset.mem_filter, Finset.mem_range]; split_ifs <;> omega
+    intro z _; beta_reduce; split_ifs <;> wr_omega
+  · congr 1; ext z; simp only [Finset.mem_filter, Finset.mem_range]; split_ifs <;> wr_omega
 
 /-- **Union by size keeps the invariant.** The root `ry` of the smaller class is linked below the
 root `rx`, and `rx` holds the new size. -/
@@ -106,12 +106,12 @@ theorem UFInv.link {n : ℕ} {t : List ℕ} {S d : ℕ → ℕ} (hI : UFInv n t 
       if i = ry then rx else t.getD i 0 := by
     intro i hi
     rw [getD_set, getD_set]; simp only [List.length_set, hlen]
-    split_ifs <;> omega
+    split_ifs <;> wr_omega
   have hsize : ∀ i < n, ((t.set ry rx).set (n + rx) (classSize n S rx + classSize n S ry)).getD
       (n + i) 0 = if i = rx then classSize n S rx + classSize n S ry else t.getD (n + i) 0 := by
     intro i hi
     rw [getD_set, getD_set]; simp only [List.length_set, hlen]
-    split_ifs <;> omega
+    split_ifs <;> wr_omega
   have hdrx := (hI.root rx hrx hSx).2.1
   have hdry := (hI.root ry hry hSy).2.1
   refine ⟨by simp [hlen], fun x hx => ?_, fun x hx => ?_, fun x hx hroot => ?_,
@@ -150,15 +150,15 @@ theorem UFInv.link {n : ℕ} {t : List ℕ} {S d : ℕ → ℕ} (hI : UFInv n t 
     have := hI.depth x hx
     by_cases h₁ : S x = ry
     · simp only [h₁, ↓reduceIte] at this ⊢
-      rw [pow_succ]; omega
+      rw [pow_succ]; wr_omega
     · by_cases h₂ : S x = rx
-      · simp only [h₂, hne, ↓reduceIte] at this ⊢; omega
+      · simp only [h₂, hne, ↓reduceIte] at this ⊢; wr_omega
       · simp only [h₁, h₂, ↓reduceIte] at this ⊢; exact this
 
 /-- Each element is its own class. -/
 theorem ufInv_init (n : ℕ) :
     UFInv n (List.range n ++ List.replicate n 1) id (fun _ => 0) where
-  length := by simp; omega
+  length := by simp; wr_omega
   rep_lt x hx := hx
   rep_rep _ _ := rfl
   root x hx _ := by
@@ -166,11 +166,11 @@ theorem ufInv_init (n : ℕ) :
       unfold classSize
       rw [Finset.card_eq_one]
       exact ⟨x, by ext z; simp only [Finset.mem_filter, Finset.mem_range, id_eq,
-        Finset.mem_singleton]; omega⟩
+        Finset.mem_singleton]; wr_omega⟩
     refine ⟨?_, rfl, ?_⟩
-    · rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_append_left (by simpa using hx)]
+    · rw [List.getD_eq_getElem _ _ (by simp; wr_omega), List.getElem_append_left (by simpa using hx)]
       simp
-    · rw [hc, List.getD_eq_getElem _ _ (by simp; omega), List.getElem_append_right (by simp)]
+    · rw [hc, List.getD_eq_getElem _ _ (by simp; wr_omega), List.getElem_append_right (by simp)]
       simp
   step _ _ h := absurd rfl h
   depth x hx := by
@@ -234,20 +234,20 @@ theorem ufFind_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some 
   · -- not a root: go to the parent, one level up
     have hne : t[c] ≠ c := by simpa using hcond
     have hS : S c ≠ c := fun hr => hne (by
-      have := (h_1.root c hinv hr).1; rwa [List.getD_eq_getElem _ _ (by omega)] at this)
+      have := (h_1.root c hinv hr).1; rwa [List.getD_eq_getElem _ _ (by wr_omega)] at this)
     obtain ⟨-, hpl, hpS, hpd⟩ := h_1.step c hinv hS
-    rw [List.getD_eq_getElem _ _ (by omega)] at hpl hpS hpd
+    rw [List.getD_eq_getElem _ _ (by wr_omega)] at hpl hpS hpd
     sep_run
   · -- a root: it is the representative
     have hroot : S c = c := by
       by_contra hS
       have := (h_1.step c hinv hS).1
-      rw [List.getD_eq_getElem _ _ (by omega)] at this
+      rw [List.getD_eq_getElem _ _ (by wr_omega)] at this
       simp [this] at hcond
     sep_apply Assn.uf_intro h_1
     sep_run
   · have := h_1.depth_le_log h
-    simp only [ufFindCost]; push_cast; omega
+    simp only [ufFindCost]; push_cast; wr_omega
 
 /-! ### Initialization -/
 
@@ -270,16 +270,16 @@ theorem ufInitList_succ {n i : ℕ} {xs : List ℕ} (hi : i < n) :
   refine List.ext_getElem (by simp [ufInitList]) fun j h₁ h₂ => ?_
   simp only [ufInitList, List.length_set, List.length_map, List.length_range] at h₁ h₂
   simp only [ufInitList, List.getElem_set, List.getElem_map, List.getElem_range]
-  split_ifs <;> omega
+  split_ifs <;> wr_omega
 
 theorem ufInitList_self (n : ℕ) (xs : List ℕ) :
     ufInitList n n xs = List.range n ++ List.replicate n 1 := by
-  refine List.ext_getElem (by simp [ufInitList]; omega) fun j h₁ h₂ => ?_
+  refine List.ext_getElem (by simp [ufInitList]; wr_omega) fun j h₁ h₂ => ?_
   simp only [ufInitList, List.length_map, List.length_range] at h₁
   simp only [ufInitList, List.getElem_map, List.getElem_range]
   by_cases hj : j < n
   · rw [List.getElem_append_left (by simpa using hj)]; simp [hj]
-  · rw [List.getElem_append_right (by simpa using hj)]; simp [hj]; omega
+  · rw [List.getElem_append_right (by simpa using hj)]; simp [hj]; wr_omega
 
 wram_def ufInit (a, n) {
   for i in 0 .. n {
@@ -320,9 +320,9 @@ def IsUnion (n : ℕ) (S : ℕ → ℕ) (x y r : ℕ) (S' : ℕ → ℕ) : Prop 
 theorem isUnion_link {n : ℕ} {S : ℕ → ℕ} {x y rx ry : ℕ}
     (h : (rx = S x ∧ ry = S y) ∨ (rx = S y ∧ ry = S x)) :
     IsUnion n S x y rx (fun z => if S z = ry then rx else S z) := by
-  refine ⟨by rcases h with h | h <;> omega, fun z _ => ?_⟩
+  refine ⟨by rcases h with h | h <;> wr_omega, fun z _ => ?_⟩
   beta_reduce
-  split_ifs with h₁ h₂ h₂ <;> rcases h with h | h <;> omega
+  split_ifs with h₁ h₂ h₂ <;> rcases h with h | h <;> wr_omega
 
 wram_def ufUnion (find : ℕ) (a, n, x, y) {
   rx := find(a, x)
@@ -364,9 +364,9 @@ theorem ufUnion_meets {w : ℕ} {p : Program} {f find : ℕ} {F : ℕ → ℕ}
   have hSx := h_2.rep_rep x h
   have hSy := h_2.rep_rep y h_1
   have hcx : t[n + S x] = classSize n S (S x) := by
-    rw [← List.getD_eq_getElem _ 0 (by omega)]; exact (h_2.root _ hrx hSx).2.2
+    rw [← List.getD_eq_getElem _ 0 (by wr_omega)]; exact (h_2.root _ hrx hSx).2.2
   have hcy : t[n + S y] = classSize n S (S y) := by
-    rw [← List.getD_eq_getElem _ 0 (by omega)]; exact (h_2.root _ hry hSy).2.2
+    rw [← List.getD_eq_getElem _ 0 (by wr_omega)]; exact (h_2.root _ hry hSy).2.2
   sep_step
   · -- the same class: nothing changes
     sep_apply Assn.uf_intro h_2
@@ -399,18 +399,18 @@ variable {w : ℕ} {p : Program} {f : ℕ}
 
 theorem ufInit_meetsO (hw : 1 < 2 ^ w) (hp : p.procs[f]? = some ufInit) :
     MeetsO w p f ufInitSpec fun x _ => x.1 + 1 :=
-  MeetsO.of_meets (ufInit_meets hw hp) ⟨45, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (ufInit_meets hw hp) ⟨45, fun _ => by dsimp only; wr_omega⟩
 
 theorem ufFind_meetsO (hp : p.procs[f]? = some ufFind) :
     MeetsO w p f ufFindSpec fun x _ => Nat.log 2 x.1 + 1 :=
-  MeetsO.of_meets (ufFind_meets hp) ⟨27, fun _ => by simp only [ufFindCost]; omega⟩
+  MeetsO.of_meets (ufFind_meets hp) ⟨27, fun _ => by simp only [ufFindCost]; wr_omega⟩
 
 theorem ufUnion_meetsO {find : ℕ} (hp : p.procs[f]? = some (ufUnion find))
     (hfind : MeetsO w p find ufFindSpec fun x _ => Nat.log 2 x.1 + 1) :
     MeetsO w p f ufUnionSpec fun x _ => Nat.log 2 x.1 + 1 :=
   MeetsO.of_callee hfind fun K hK => ⟨_, ufUnion_meets (F := fun n => K * (Nat.log 2 n + 1)) hp hK,
     ⟨2 * K + 67, fun _ => by
-    dsimp only; nlinarith⟩⟩
+    dsimp only; wr_nlinarith⟩⟩
 
 end CostO
 

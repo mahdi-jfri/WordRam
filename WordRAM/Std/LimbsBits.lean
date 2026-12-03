@@ -97,7 +97,7 @@ theorem set_toLimbs {b i V : ℕ} {zs : List ℕ} (hi : i < zs.length) :
 
 theorem toLimbs_append_drop {b k V : ℕ} {zs : List ℕ} (h : zs.length = k) :
     toLimbs b k V ++ zs.drop k = toLimbs b k V := by
-  rw [List.drop_of_length_le (by omega), List.append_nil]
+  rw [List.drop_of_length_le (by wr_omega), List.append_nil]
 
 /-! ### Test for zero -/
 
@@ -161,11 +161,11 @@ theorem xor_eq_zero_iff {x y : ℕ} : x ^^^ y = 0 ↔ x = y := by
 
 theorem take_succ_eq_iff {xs ys : List ℕ} {i : ℕ} (hi : i < xs.length)
     (hl : ys.length = xs.length) :
-    xs.take (i + 1) = ys.take (i + 1) ↔ xs.take i = ys.take i ∧ xs[i] = ys[i]'(by omega) := by
-  rw [List.take_succ_eq_append_getElem hi, List.take_succ_eq_append_getElem (by omega)]
+    xs.take (i + 1) = ys.take (i + 1) ↔ xs.take i = ys.take i ∧ xs[i] = ys[i]'(by wr_omega) := by
+  rw [List.take_succ_eq_append_getElem hi, List.take_succ_eq_append_getElem (by wr_omega)]
   constructor
   · intro h
-    obtain ⟨h₁, h₂⟩ := List.append_inj h (by simp; omega)
+    obtain ⟨h₁, h₂⟩ := List.append_inj h (by simp; wr_omega)
     exact ⟨h₁, by simpa using h₂⟩
   · rintro ⟨h₁, h₂⟩
     rw [h₁, h₂]
@@ -189,7 +189,7 @@ theorem limbsEq_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some
       simp [hz, hne]
     · simp [hz, xor_eq_zero_iff.1 hcond]
   · have he := ofDigits_eq_iff h_1 h_2 h
-    rw [List.take_of_length_le le_rfl, List.take_of_length_le (by omega)]
+    rw [List.take_of_length_le le_rfl, List.take_of_length_le (by wr_omega)]
     sep_run
 
 /-! ### A word as a number -/
@@ -220,7 +220,7 @@ theorem limbsOfWord_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = 
     Meets w p f ((limbsOfWordSpec w).withCost fun x _ => 30 * x.2.2.length + 20) := by
   sep_enter ⟨b, x, zs⟩
   have hbw : 2 ^ b < 2 ^ w := Nat.pow_lt_pow_right (by norm_num) h
-  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
+  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by wr_omega)
   sep_step
   sep_for fun i => ⟨[pc, zs.length, x / 2 ^ (b * i), b, 2 ^ b, i], i ≤ zs.length,
     20 * (zs.length - i) + 5, [Assn.list pc (toLimbs b i x ++ zs.drop i)]⟩
@@ -268,7 +268,7 @@ theorem limbsTrunc_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = s
     sep_step
     · have hx := getElem_eq_limb h hcond
       sep_run
-    · rw [List.getD_eq_default _ _ (by omega)] at hg
+    · rw [List.getD_eq_default _ _ (by wr_omega)] at hg
       rw [hg]
       sep_run
   · have hl := toLimbs_append_drop (b := b) (V := Nat.ofDigits (2 ^ b) xs) (zs := zs) rfl
@@ -353,8 +353,8 @@ theorem limbsAnd_meets {w : ℕ} {p : Program} {f : ℕ} (hw : 1 < 2 ^ w)
     [Assn.list pa xs, Assn.list pb ys,
       Assn.list pc (toLimbs b i (Nat.ofDigits (2 ^ b) xs &&& Nat.ofDigits (2 ^ b) ys) ++ zs.drop i)]⟩
   · have hs := set_toLimbs (b := b) (V := Nat.ofDigits (2 ^ b) xs &&& Nat.ofDigits (2 ^ b) ys)
-      (zs := zs) (i := i) (by omega)
-    rw [limb_land, ← getElem_eq_limb h_2 hhi, ← getElem_eq_limb h_3 (by omega)] at hs
+      (zs := zs) (i := i) (by wr_omega)
+    rw [limb_land, ← getElem_eq_limb h_2 hhi, ← getElem_eq_limb h_3 (by wr_omega)] at hs
     sep_run
   · have hl := toLimbs_append_drop (b := b)
       (V := Nat.ofDigits (2 ^ b) xs &&& Nat.ofDigits (2 ^ b) ys) (zs := zs) h_1
@@ -392,8 +392,8 @@ theorem limbsOr_meets {w : ℕ} {p : Program} {f : ℕ} (hw : 1 < 2 ^ w)
     [Assn.list pa xs, Assn.list pb ys,
       Assn.list pc (toLimbs b i (Nat.ofDigits (2 ^ b) xs ||| Nat.ofDigits (2 ^ b) ys) ++ zs.drop i)]⟩
   · have hs := set_toLimbs (b := b) (V := Nat.ofDigits (2 ^ b) xs ||| Nat.ofDigits (2 ^ b) ys)
-      (zs := zs) (i := i) (by omega)
-    rw [limb_lor, ← getElem_eq_limb h_2 hhi, ← getElem_eq_limb h_3 (by omega)] at hs
+      (zs := zs) (i := i) (by wr_omega)
+    rw [limb_lor, ← getElem_eq_limb h_2 hhi, ← getElem_eq_limb h_3 (by wr_omega)] at hs
     sep_run
   · have hl := toLimbs_append_drop (b := b)
       (V := Nat.ofDigits (2 ^ b) xs ||| Nat.ofDigits (2 ^ b) ys) (zs := zs) h_1
@@ -431,8 +431,8 @@ theorem limbsXor_meets {w : ℕ} {p : Program} {f : ℕ} (hw : 1 < 2 ^ w)
     [Assn.list pa xs, Assn.list pb ys,
       Assn.list pc (toLimbs b i (Nat.ofDigits (2 ^ b) xs ^^^ Nat.ofDigits (2 ^ b) ys) ++ zs.drop i)]⟩
   · have hs := set_toLimbs (b := b) (V := Nat.ofDigits (2 ^ b) xs ^^^ Nat.ofDigits (2 ^ b) ys)
-      (zs := zs) (i := i) (by omega)
-    rw [limb_lxor, ← getElem_eq_limb h_2 hhi, ← getElem_eq_limb h_3 (by omega)] at hs
+      (zs := zs) (i := i) (by wr_omega)
+    rw [limb_lxor, ← getElem_eq_limb h_2 hhi, ← getElem_eq_limb h_3 (by wr_omega)] at hs
     sep_run
   · have hl := toLimbs_append_drop (b := b)
       (V := Nat.ofDigits (2 ^ b) xs ^^^ Nat.ofDigits (2 ^ b) ys) (zs := zs) h_1
@@ -449,31 +449,31 @@ variable {w : ℕ} {p : Program} {f : ℕ}
 
 theorem limbsIsZero_meetsO (hp : p.procs[f]? = some limbsIsZero) :
     MeetsO w p f (limbsIsZeroSpec w) fun x _ => x.2.length + 1 :=
-  MeetsO.of_meets (limbsIsZero_meets hp) ⟨30, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsIsZero_meets hp) ⟨30, fun _ => by dsimp only; wr_omega⟩
 
 theorem limbsEq_meetsO (hp : p.procs[f]? = some limbsEq) :
     MeetsO w p f (limbsEqSpec w) fun x _ => x.2.1.length + 1 :=
-  MeetsO.of_meets (limbsEq_meets hp) ⟨30, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsEq_meets hp) ⟨30, fun _ => by dsimp only; wr_omega⟩
 
 theorem limbsOfWord_meetsO (hp : p.procs[f]? = some limbsOfWord) :
     MeetsO w p f (limbsOfWordSpec w) fun x _ => x.2.2.length + 1 :=
-  MeetsO.of_meets (limbsOfWord_meets hp) ⟨30, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsOfWord_meets hp) ⟨30, fun _ => by dsimp only; wr_omega⟩
 
 theorem limbsTrunc_meetsO (hp : p.procs[f]? = some limbsTrunc) :
     MeetsO w p f (limbsTruncSpec w) fun x _ => x.2.2.length + 1 :=
-  MeetsO.of_meets (limbsTrunc_meets hp) ⟨30, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsTrunc_meets hp) ⟨30, fun _ => by dsimp only; wr_omega⟩
 
 theorem limbsAnd_meetsO (hw : 1 < 2 ^ w) (hp : p.procs[f]? = some limbsAnd) :
     MeetsO w p f limbsAndSpec fun x _ => x.2.1.length + 1 :=
-  MeetsO.of_meets (limbsAnd_meets hw hp) ⟨25, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsAnd_meets hw hp) ⟨25, fun _ => by dsimp only; wr_omega⟩
 
 theorem limbsOr_meetsO (hw : 1 < 2 ^ w) (hp : p.procs[f]? = some limbsOr) :
     MeetsO w p f limbsOrSpec fun x _ => x.2.1.length + 1 :=
-  MeetsO.of_meets (limbsOr_meets hw hp) ⟨25, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsOr_meets hw hp) ⟨25, fun _ => by dsimp only; wr_omega⟩
 
 theorem limbsXor_meetsO (hw : 1 < 2 ^ w) (hp : p.procs[f]? = some limbsXor) :
     MeetsO w p f limbsXorSpec fun x _ => x.2.1.length + 1 :=
-  MeetsO.of_meets (limbsXor_meets hw hp) ⟨25, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsXor_meets hw hp) ⟨25, fun _ => by dsimp only; wr_omega⟩
 
 end CostO
 

@@ -194,11 +194,11 @@ theorem storesAt_tri {w : ℕ} {p : Program} {s : ℕ} {ρ : Regs} :
     have hst := Tri.store (w := w) (p := p) (ρ := ρ) (c := c - 1)
       (H := Assn.list (ρ 0 + (s * L + j) + 1) zs) (x := ρ 0 + (s * L + j)) (v₀ := z) (v := l)
       (a := .bin .add (.reg 0) (.const (s * L + j))) (e := .const l)
-      (EvalsTo.add (EvalsTo.reg 0) (EvalsTo.const (by omega)) (by omega))
+      (EvalsTo.add (EvalsTo.reg 0) (EvalsTo.const (by wr_omega)) (by wr_omega))
       (EvalsTo.const (hl l (by simp)))
-    have hrest := ih (j := j + 1) (zs := zs) (c := c - 1 - (3 + 1 + 1)) (by omega)
-      (fun x hx => hl x (by simp [hx])) (by omega) (by omega)
-    rw [show ρ 0 + (s * L + (j + 1)) = ρ 0 + (s * L + j) + 1 by omega] at hrest
+    have hrest := ih (j := j + 1) (zs := zs) (c := c - 1 - (3 + 1 + 1)) (by wr_omega)
+      (fun x hx => hl x (by simp [hx])) (by wr_omega) (by wr_omega)
+    rw [show ρ 0 + (s * L + (j + 1)) = ρ 0 + (s * L + j) + 1 by wr_omega] at hrest
     refine Tri.seq_std hst (Tri.post_std (Tri.frame_std hrest (ρ 0 + (s * L + j) ↦ l)) ?_ rfl)
     simp only [List.length_cons]; push_cast; ring
 

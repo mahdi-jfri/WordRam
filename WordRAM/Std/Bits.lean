@@ -36,27 +36,27 @@ theorem size_shiftRight_one {y : ℕ} (hy : 0 < y) : Nat.size (y >>> 1) + 1 = Na
   rw [Nat.shiftRight_eq_div_pow, pow_one]
   have hs : 0 < Nat.size y := Nat.size_pos.2 hy
   have h₁ : y < 2 ^ Nat.size y := Nat.lt_size_self y
-  have h₂ : 2 ^ (Nat.size y - 1) ≤ y := Nat.lt_size.1 (by omega)
+  have h₂ : 2 ^ (Nat.size y - 1) ≤ y := Nat.lt_size.1 (by wr_omega)
   refine le_antisymm ?_ ?_
   · have : y / 2 < 2 ^ (Nat.size y - 1) := by
       rw [Nat.div_lt_iff_lt_mul (by norm_num), ← pow_succ, Nat.sub_add_cancel hs]; exact h₁
     have := Nat.size_le.2 this
-    omega
+    wr_omega
   · rcases Nat.lt_or_ge (Nat.size y) 2 with hlt | hge
-    · omega
+    · wr_omega
     · have : 2 ^ (Nat.size y - 2) ≤ y / 2 := by
         rw [Nat.le_div_iff_mul_le (by norm_num), ← pow_succ,
-          show Nat.size y - 2 + 1 = Nat.size y - 1 by omega]
+          show Nat.size y - 2 + 1 = Nat.size y - 1 by wr_omega]
         exact h₂
       have := Nat.lt_size.2 this
-      omega
+      wr_omega
 
 /-- `Nat.log 2` is the bit length less one. -/
 theorem log_two_eq_size_sub_one (x : ℕ) : Nat.log 2 x = Nat.size x - 1 := by
   rcases Nat.eq_zero_or_pos x with rfl | hx
   · simp
   · have hs : 0 < Nat.size x := Nat.size_pos.2 hx
-    refine (Nat.log_eq_iff (Or.inr ⟨by norm_num, by omega⟩)).2 ⟨Nat.lt_size.1 (by omega), ?_⟩
+    refine (Nat.log_eq_iff (Or.inr ⟨by norm_num, by wr_omega⟩)).2 ⟨Nat.lt_size.1 (by wr_omega), ?_⟩
     rw [Nat.sub_add_cancel hs]
     exact Nat.lt_size_self x
 
@@ -64,10 +64,10 @@ theorem log_two_eq_size_sub_one (x : ℕ) : Nat.log 2 x = Nat.size x - 1 := by
 theorem clog_two_eq_size_sub_one (x : ℕ) : Nat.clog 2 x = Nat.size (x - 1) := by
   refine le_antisymm ((Nat.clog_le_iff_le_pow (by norm_num)).2 ?_) (Nat.size_le.2 ?_)
   · have := Nat.lt_size_self (x - 1)
-    omega
+    wr_omega
   · have h₁ := (Nat.clog_le_iff_le_pow (b := 2) (by norm_num) (x := x)).1 le_rfl
     have h₂ := Nat.two_pow_pos (Nat.clog 2 x)
-    omega
+    wr_omega
 
 /-! ### `bitLength` -/
 
@@ -96,7 +96,8 @@ theorem bitLength_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = so
       12 * Nat.size q.1 + 5, []⟩ : SInv)) (fun q => q.1) from (x, 0) with ⟨y, k⟩
   · have hy := size_shiftRight_one (Nat.pos_of_ne_zero hcond)
     sep_run
-  · sep_run
+  · simp only [Nat.size_zero, Nat.add_zero] at hinv
+    sep_run
 
 theorem bitLength_meetsO {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some bitLength) :
     MeetsO w p f (bitLengthSpec w) fun x _ => Nat.size x + 1 :=
@@ -153,7 +154,7 @@ theorem clog2_meetsO {w : ℕ} {p : Program} {f bl : ℕ} (hp : p.procs[f]? = so
   refine MeetsO.of_callee hbl fun K hK => ⟨_, clog2_meets hp hK, K + 9, fun xa => ?_⟩
   have := Nat.size_le_size (Nat.sub_le xa.1 1)
   dsimp only
-  nlinarith
+  wr_nlinarith
 
 /-! ### The module -/
 

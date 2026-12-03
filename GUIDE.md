@@ -222,14 +222,14 @@ theorem prog_runsTo {w : ℕ} (hw : 2 < 2 ^ w) {input : List ℕ} (hlen : input.
   obtain ⟨out, cost, hrun, hgood, hcost⟩ :=
     runsTo_of_meets_entry (main_meets hw) hlen hwords ω
   rw [hgood] at hrun
-  exact ⟨cost, hrun, by omega⟩
+  exact ⟨cost, hrun, by wr_omega⟩
 
 /-- The same at the word size of the model, `wordSize c input`, for any constant `c ≥ 1`. -/
 theorem prog_runsTo_wordSize {c : ℕ} (hc : 1 ≤ c) (input : List ℕ) (ω : ℕ → Bool) :
     ∃ cost, RunsTo (wordSize c input) prog input ω (input.map (· % 2)) cost ∧
       cost ≤ 19 * input.length + 18 := by
   have h2 : 2 < 2 ^ wordSize c input :=
-    lt_of_le_of_lt (le_trans (by omega) (Nat.le_self_pow (by omega) _))
+    lt_of_le_of_lt (le_trans (by wr_omega) (Nat.le_self_pow (by wr_omega) _))
       (pow_lt_two_pow_wordSize hc input)
   exact prog_runsTo h2 (length_lt_two_pow_wordSize hc input)
     (fun _ hx => lt_two_pow_wordSize_of_mem hc hx) ω
@@ -267,6 +267,13 @@ them are in `WordRAM/Sep/ExecTests*.lean` and `WordRAM/Std/ExecTests4.lean`.
 | `wram_no_rand` | `Module.NoRand m`, `(link ms).IsDeterministic` | checks that bodies have no `rand`. |
 | `wram_module_mem` | `m ∈ [m₁, …]` | for module constants, without unfolding them. |
 | `wram_step`, `wram_run`, `wram_cost`, `eval_expr` | goals of the first layer | the executor of the first layer (`WordRAM/Tactic.lean`), unchanged. |
+
+The second layer also provides faster versions of four standard tactics for large contexts:
+`wr_omega` (shares proof terms, tries facts linked to the goal first, and at the end tries
+hypotheses up to instances), `wr_linarith` and `wr_nlinarith` (try facts linked to the goal first,
+then fall back to `linarith`/`nlinarith`), and `wr_set` (replaces occurrences directly instead of
+running `rewrite ... at *`, falling back to `set` when needed). Importing WordRAM does not change
+any standard tactic (`omega`, `linarith`, `nlinarith`, `set` keep their default behavior).
 
 ## The standard library
 

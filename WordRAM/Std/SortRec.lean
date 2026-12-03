@@ -84,7 +84,7 @@ theorem Uniform.slice {L : List (List α)} (h : Uniform m L) {i : ℕ} (hi : i <
 theorem Uniform.getElem_flatten {L : List (List α)} (h : Uniform m L) {i t : ℕ}
     (hi : i < L.length) (ht : t < m) (hk : i * m + t < L.flatten.length) :
     L.flatten[i * m + t] = L[i][t]'(by rw [h L[i] (List.getElem_mem hi)]; exact ht) := by
-  have e : L.flatten[i * m + t] = (L.flatten.drop (i * m))[t]'(by rw [List.length_drop]; omega) := by
+  have e : L.flatten[i * m + t] = (L.flatten.drop (i * m))[t]'(by rw [List.length_drop]; wr_omega) := by
     rw [List.getElem_drop]
   rw [e]
   simp only [h.drop_flatten, List.drop_eq_getElem_cons hi, List.flatten_cons]
@@ -136,10 +136,10 @@ theorem Uniform.store {M : List (List α)} {D : List α} (hU : Uniform m M) {k o
   have hk' : k * m + m ≤ M.length * m := by
     rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hk
   have hl : (M.flatten.take (k * m)).length = k * m := by
-    rw [List.length_take, hU.length_flatten]; omega
+    rw [List.length_take, hU.length_flatten]; wr_omega
   have e : (M.flatten.take (k * m) ++ D.drop (k * m)).drop (k * m + m) = D.drop (k * m + m) := by
-    rw [List.drop_append, hl, List.drop_eq_nil_of_le (by omega), List.nil_append, List.drop_drop]
-    congr 1; omega
+    rw [List.drop_append, hl, List.drop_eq_nil_of_le (by wr_omega), List.nil_append, List.drop_drop]
+    congr 1; wr_omega
   rw [List.take_left' hl, e, show k * m + m = (k + 1) * m by rw [Nat.succ_mul],
     hU.take_succ_flatten hk, hr, List.append_assoc]
 
@@ -224,7 +224,7 @@ theorem mergeRec_meets {w : ℕ} {p : Program} {f cs Kc : ℕ}
       (Kc * (x.2.2.2.1 + 1) + 50) * (x.1.length + x.2.1.length) + 30) := by
   sep_enter ⟨L₁, L₂, D, m, kf⟩
   have hM : (L₁.merge L₂ (keyLe kf)).length = L₁.length + L₂.length := List.length_merge ..
-  have hm : 0 < m := by omega
+  have hm : 0 < m := by wr_omega
   have hN : L₁.length * m + L₂.length * m < 2 ^ w := by rw [← Nat.add_mul]; exact h_4
   have hU : Uniform m (L₁.merge L₂ (keyLe kf)) := h.merge h_1
   have hMf : (L₁.merge L₂ (keyLe kf)).flatten.length = L₁.length * m + L₂.length * m := by
@@ -244,9 +244,9 @@ theorem mergeRec_meets {w : ℕ} {p : Program} {f cs Kc : ℕ}
     have hl₂ := h_1.length_flatten
     have hDl : ((L₁.merge L₂ (keyLe kf)).flatten.take (i * m + j * m) ++
         D.drop (i * m + j * m)).length = L₁.length * m + L₂.length * m := by
-      have : i * m + j * m ≤ L₁.length * m + L₂.length * m := by omega
+      have : i * m + j * m ≤ L₁.length * m + L₂.length * m := by wr_omega
       simp only [List.length_append, List.length_take, List.length_drop, hMf]
-      rw [Nat.add_mul] at h_3; omega
+      rw [Nat.add_mul] at h_3; wr_omega
     have hij : i + j < L₁.length + L₂.length := by
       rw [← Nat.add_mul, ← Nat.add_mul] at hcond; exact (Nat.mul_lt_mul_right hm).1 hcond
     have him : i * m ≤ L₁.length * m := Nat.mul_le_mul_right _ hinv
@@ -258,8 +258,8 @@ theorem mergeRec_meets {w : ℕ} {p : Program} {f cs Kc : ℕ}
       · have hj : j < L₂.length := (Nat.mul_lt_mul_right hm).1 hcond_2
         have hj' : j * m + m ≤ L₂.length * m := by
           rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hj
-        have hk₁ : i * m + kf < L₁.flatten.length := by omega
-        have hk₂ : j * m + kf < L₂.flatten.length := by omega
+        have hk₁ : i * m + kf < L₁.flatten.length := by wr_omega
+        have hk₂ : j * m + kf < L₂.flatten.length := by wr_omega
         have e₁ := h.getD_key 0 hi h_2 hk₁
         have e₂ := h_1.getD_key 0 hj h_2 hk₂
         sep_step
@@ -279,7 +279,7 @@ theorem mergeRec_meets {w : ℕ} {p : Program} {f cs Kc : ℕ}
             exact merge_store_left h h_1 hinv_2 hi hkey
           · exact (merge_step_left hinv_2 hi hkey).2.2
       · have hj : L₂.length ≤ j := Nat.le_of_mul_le_mul_right hcond_2 hm
-        have hkey : ∀ hj : j < L₂.length, keyLe kf L₁[i] L₂[j] := fun h => absurd h (by omega)
+        have hkey : ∀ hj : j < L₂.length, keyLe kf L₁[i] L₂[j] := fun h => absurd h (by wr_omega)
         sep_step
         sep_run
         sep_exists (i + 1, j)
@@ -287,10 +287,10 @@ theorem mergeRec_meets {w : ℕ} {p : Program} {f cs Kc : ℕ}
           exact merge_store_left h h_1 hinv_2 hi hkey
         · exact (merge_step_left hinv_2 hi hkey).2.2
     · have hi : L₁.length ≤ i := Nat.le_of_mul_le_mul_right hcond_1 hm
-      have hj : j < L₂.length := by omega
+      have hj : j < L₂.length := by wr_omega
       have hj' : j * m + m ≤ L₂.length * m := by
         rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hj
-      have hkey : ∀ hi : i < L₁.length, ¬ keyLe kf L₁[i] L₂[j] := fun h => absurd h (by omega)
+      have hkey : ∀ hi : i < L₁.length, ¬ keyLe kf L₁[i] L₂[j] := fun h => absurd h (by wr_omega)
       sep_step
       sep_run
       sep_exists (i, j + 1)
@@ -298,10 +298,10 @@ theorem mergeRec_meets {w : ℕ} {p : Program} {f cs Kc : ℕ}
       · rw [← Nat.add_assoc]; exact (merge_step_right hinv_2 hj hkey).2.2
   · have hij : L₁.length + L₂.length ≤ i + j := by
       rw [← Nat.add_mul, ← Nat.add_mul] at hcond; exact Nat.le_of_mul_le_mul_right hcond hm
-    obtain rfl : i = L₁.length := by omega
-    obtain rfl : j = L₂.length := by omega
+    obtain rfl : i = L₁.length := by wr_omega
+    obtain rfl : j = L₂.length := by wr_omega
     sep_run
-    exact take_append_drop_eq (by omega) (by rw [h_3, Nat.add_mul])
+    exact take_append_drop_eq (by wr_omega) (by rw [h_3, Nat.add_mul])
 
 theorem mergeRec_meetsO {w : ℕ} {p : Program} {f cs : ℕ} (hp : p.procs[f]? = some (mergeRec cs))
     (hcs : MeetsO w p cs (copySliceSpec w) fun x _ => x.2.2.2.2 + 1) :
@@ -345,12 +345,12 @@ theorem msortRecCost_step {n m : ℕ} (Km Kc : ℕ) (hn : 2 ≤ n) (hm : 0 < m) 
     (m + 1) * msortCost Km Kc (n - n / 2) + (m + 1) * msortCost Km Kc (n / 2) +
         Km * ((m + 1) * (n + 1)) + Kc * (n * m + 1) + 60 ≤ (m + 1) * msortCost Km Kc n := by
   have h₁ := Nat.mul_le_mul_left (m + 1) (msortCost_step Km Kc hn)
-  have h₂ : Kc * (n * m + 1) ≤ Kc * ((m + 1) * (n + 1)) := Nat.mul_le_mul_left _ (by nlinarith)
-  have h₃ : 60 ≤ (m + 1) * 47 := by omega
+  have h₂ : Kc * (n * m + 1) ≤ Kc * ((m + 1) * (n + 1)) := Nat.mul_le_mul_left _ (by wr_nlinarith)
+  have h₃ : 60 ≤ (m + 1) * 47 := by wr_omega
   rw [Nat.mul_add, Nat.mul_add, Nat.mul_add, Nat.mul_add] at h₁
   have e₁ : (m + 1) * (Km * (n + 1)) = Km * ((m + 1) * (n + 1)) := by ring
   have e₂ : (m + 1) * (Kc * (n + 1)) = Kc * ((m + 1) * (n + 1)) := by ring
-  omega
+  wr_omega
 
 theorem msortRec_meets {w : ℕ} {p : Program} {f mg cp Km Kc : ℕ}
     (hp : p.procs[f]? = some (msortRec mg cp f))
@@ -363,36 +363,36 @@ theorem msortRec_meets {w : ℕ} {p : Program} {f mg cp Km Kc : ℕ}
   sep_enter ⟨L, bs, m, kf⟩
   have hC := le_msortCost Km Kc L.length
   have hC' : 40 ≤ (m + 1) * msortCost Km Kc L.length :=
-    le_trans hC (Nat.le_mul_of_pos_left _ (by omega))
+    le_trans hC (Nat.le_mul_of_pos_left _ (by wr_omega))
   have hl := h_1.length_flatten
   sep_step
   · sep_apply congrArg (fun l => Assn.list a (List.flatten l))
       (mergeSort_short (le := keyLe kf) hcond).symm
     sep_run
-  · have hm : 0 < m := by omega
-    have hkm : (L.length - L.length / 2) * m ≤ L.length * m := Nat.mul_le_mul_right _ (by omega)
-    have hpos : 0 < L.length * m := Nat.mul_pos (by omega) hm
+  · have hm : 0 < m := by wr_omega
+    have hkm : (L.length - L.length / 2) * m ≤ L.length * m := Nat.mul_le_mul_right _ (by wr_omega)
+    have hpos : 0 < L.length * m := Nat.mul_pos (by wr_omega) hm
     sep_step
     sep_step
-    have hkL : k ≤ L.length := by omega
+    have hkL : k ≤ L.length := by wr_omega
     have hkm' : k * m ≤ L.length * m := hk ▸ hkm
-    have hk₁ : (L.take k).length = k := by simp; omega
+    have hk₁ : (L.take k).length = k := by simp; wr_omega
     have hk₂ : (L.drop k).length = L.length - k := by simp
     have hbs₁ : (bs.take (k * m)).length = (L.take k).length * m := by
       rw [List.length_take, hk₁, h_3, Nat.min_eq_left hkm']
     have hbs₂ : (bs.drop (k * m)).length = (L.drop k).length * m := by
       simp only [List.length_drop, h_3, hk₂, Nat.sub_mul]
-    have hw₁ : (L.take k).length * m < 2 ^ w := by rw [hk₁]; omega
+    have hw₁ : (L.take k).length * m < 2 ^ w := by rw [hk₁]; wr_omega
     have hw₂ : (L.drop k).length * m < 2 ^ w := by
-      rw [hk₂, Nat.sub_mul]; omega
-    have hkm'' : k * m < L.length * m := Nat.mul_lt_mul_of_pos_right (by omega) hm
+      rw [hk₂, Nat.sub_mul]; wr_omega
+    have hkm'' : k * m < L.length * m := Nat.mul_lt_mul_of_pos_right (by wr_omega) hm
     have hU₁ := h_1.take k
     have hU₂ := h_1.drop k
     have hf₂ : (L.drop k).flatten.length = L.length * m - k * m := by
       rw [hU₂.length_flatten, hk₂, Nat.sub_mul]
     sep_step
     sep_apply list_split_rec a h_1 (k := k) hkL
-    sep_apply list_split t (xs := bs) (h := k * m) (by omega)
+    sep_apply list_split t (xs := bs) (h := k * m) (by wr_omega)
     sep_step
     have hs₁l : ((L.take k).mergeSort (keyLe kf)).length = k := by rw [List.length_mergeSort, hk₁]
     have hS₁ : Uniform m ((L.take k).mergeSort (keyLe kf)) := hU₁.perm (List.mergeSort_perm _ _)
@@ -420,10 +420,12 @@ theorem msortRec_meets {w : ℕ} {p : Program} {f mg cp Km Kc : ℕ}
         ← Nat.add_mul, Nat.add_sub_cancel' hkL]
     sep_run
     · rw [← hs₁, ← hs₂, mergeSort_halves (le := keyLe kf) L hk]
-    · have e₃ : s₁.length + s₂.length = L.length := by omega
-      rw [hk₁, hk₂, e₃, hML, hk, show L.length - (L.length - L.length / 2) = L.length / 2 by omega]
+    · have e₃ : s₁.length + s₂.length = L.length := by wr_omega
+      rw [hk₁, hk₂, e₃, hML, hk, show L.length - (L.length - L.length / 2) = L.length / 2 by wr_omega]
       have := msortRecCost_step Km Kc hcond hm
-      omega
+      wr_omega
+    -- the pointer of the second half fits in a word
+    all_goals simp only [sep_len] at * <;> wr_omega
 
 theorem msortRec_meetsO {w : ℕ} {p : Program} {f mg cp : ℕ}
     (hp : p.procs[f]? = some (msortRec mg cp f))
@@ -439,7 +441,7 @@ theorem msortRec_meetsO {w : ℕ} {p : Program} {f mg cp : ℕ}
   dsimp only
   calc _ ≤ (xa.1.2.2.1 + 1) * ((3 * (Km + Kc) + 50) *
         (2 * (xa.1.1.length * Nat.clog 2 xa.1.1.length + xa.1.1.length + 1))) :=
-      Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ (by omega))
+      Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ (by wr_omega))
     _ = _ := by ring
 
 /-! ### Sorting records with a buffer from the tank -/
@@ -486,9 +488,9 @@ theorem mergeSort_keyLe (L : List (List ℕ)) (kf : ℕ) :
       ∀ c, (L.mergeSort (keyLe kf)).filter (fun r => r.getD kf 0 = c) =
         L.filter (fun r => r.getD kf 0 = c) := by
   have trans : ∀ a b c : List ℕ, keyLe kf a b → keyLe kf b c → keyLe kf a c := fun a b c hab hbc => by
-    simp only [keyLe, decide_eq_true_eq] at hab hbc ⊢; omega
+    simp only [keyLe, decide_eq_true_eq] at hab hbc ⊢; wr_omega
   have total : ∀ a b : List ℕ, keyLe kf a b || keyLe kf b a := fun a b => by
-    simp only [keyLe, Bool.or_eq_true, decide_eq_true_eq]; omega
+    simp only [keyLe, Bool.or_eq_true, decide_eq_true_eq]; wr_omega
   refine ⟨(List.pairwise_mergeSort trans total L).imp (by simp [keyLe]), List.mergeSort_perm L _,
     fun c => ?_⟩
   -- the records of key `c`, in input order, are a chain for `keyLe kf`, so they stay a sublist

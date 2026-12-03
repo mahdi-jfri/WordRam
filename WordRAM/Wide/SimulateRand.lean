@@ -101,10 +101,10 @@ theorem readWord_congr' {ω ω' : ℕ → Bool} {P P' : ℕ} :
   | zero => intro _; rfl
   | succ n ih =>
     intro h
-    rw [readWord_succ, readWord_succ, show ω P = ω' P' by simpa using h 0 (by omega),
+    rw [readWord_succ, readWord_succ, show ω P = ω' P' by simpa using h 0 (by wr_omega),
       ih (P := P + 1) (P' := P' + 1) fun t ht => by
-        rw [show P + 1 + t = P + (t + 1) by omega, show P' + 1 + t = P' + (t + 1) by omega]
-        exact h (t + 1) (by omega)]
+        rw [show P + 1 + t = P + (t + 1) by wr_omega, show P' + 1 + t = P' + (t + 1) by wr_omega]
+        exact h (t + 1) (by wr_omega)]
 
 /-- The low `a` bits of a word read from `ω` are the first `a` bits. -/
 theorem readWord_div_mod {ω : ℕ → Bool} {P a b n : ℕ} (hab : a + b ≤ n) :
@@ -116,7 +116,7 @@ theorem readWord_div_mod {ω : ℕ → Bool} {P a b n : ℕ} (hab : a + b ≤ n)
     Nat.mod_eq_of_lt (readWord_lt _ _ _)]
 
 theorem bits_le {c : Cfg} (htop : c.top ≤ c.h) (j : ℕ) : c.bits j ≤ c.h := by
-  unfold Cfg.bits; split_ifs <;> omega
+  unfold Cfg.bits; split_ifs <;> wr_omega
 
 /-- The sizes of a guest word: `D` limbs, the last of `top` bits. -/
 structure Cfg.OkW (c : Cfg) (w' : ℕ) : Prop where
@@ -134,22 +134,22 @@ theorem limb_readWord_wideBits {c : Cfg} {w w' : ℕ} (hW : c.OkW w') (hh : 1 �
   have hjw : c.h * j + c.bits j ≤ w' := by
     rw [hW.w'_eq]; unfold Cfg.bits
     split_ifs with h1
-    · rw [show j = c.D - 1 by omega]; ring_nf; omega
-    · have : j + 1 < c.D := by omega
+    · rw [show j = c.D - 1 by wr_omega]; ring_nf; wr_omega
+    · have : j + 1 < c.D := by wr_omega
       have h2 : c.h * (j + 1) ≤ (c.D - 1) * c.h := by
-        rw [mul_comm]; exact Nat.mul_le_mul_right _ (by omega)
+        rw [mul_comm]; exact Nat.mul_le_mul_right _ (by wr_omega)
       have := hW.one_le_top
-      rw [Nat.mul_add_one] at h2; omega
+      rw [Nat.mul_add_one] at h2; wr_omega
   rw [readWord_mod _ _ (hb.trans hhw.le)]
   -- the limb is the next `bits j` bits, then zeros up to `h`
   have e1 : readWord (wideBits w w' c.h c.D ω) (m * w') w' / 2 ^ (c.h * j) % 2 ^ c.h =
       readWord (wideBits w w' c.h c.D ω) (m * w' + c.h * j) (c.bits j) := by
     by_cases hbh : c.bits j = c.h
-    · rw [readWord_div_mod (b := c.h) (by omega), hbh]
+    · rw [readWord_div_mod (b := c.h) (by wr_omega), hbh]
     · have hlast : c.h * j + c.bits j = w' := by
         rw [hW.w'_eq]; unfold Cfg.bits at hbh ⊢
         split_ifs at hbh ⊢ with h1
-        · rw [show j = c.D - 1 by omega]; ring
+        · rw [show j = c.D - 1 by wr_omega]; ring
         · exact absurd rfl hbh
       rw [← readWord_div_mod (a := c.h * j) (b := c.bits j) hjw]
       have hX : readWord (wideBits w w' c.h c.D ω) (m * w') w' / 2 ^ (c.h * j) < 2 ^ c.bits j := by
@@ -157,16 +157,16 @@ theorem limb_readWord_wideBits {c : Cfg} {w w' : ℕ} (hW : c.OkW w') (hh : 1 �
         exact readWord_lt _ _ _
       rw [Nat.mod_eq_of_lt hX, Nat.mod_eq_of_lt (hX.trans_le (Nat.pow_le_pow_right (by norm_num) hb))]
   rw [e1]
-  have hw'pos : 0 < w' := by have := hW.one_le_top; rw [hW.w'_eq]; omega
+  have hw'pos : 0 < w' := by have := hW.one_le_top; rw [hW.w'_eq]; wr_omega
   refine readWord_congr' fun t ht => ?_
   · simp only [wideBits, wideBit]
-    have hlt : c.h * j + t < w' := by omega
+    have hlt : c.h * j + t < w' := by wr_omega
     rw [show m * w' + c.h * j + t = (c.h * j + t) + w' * m by ring, Nat.add_mul_div_left _ _ hw'pos,
       Nat.div_eq_of_lt hlt, zero_add, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hlt]
     have h1 : (c.h * j + t) / c.h = j := by
-      rw [add_comm, Nat.add_mul_div_left _ _ (by omega), Nat.div_eq_of_lt (by omega), zero_add]
+      rw [add_comm, Nat.add_mul_div_left _ _ (by wr_omega), Nat.div_eq_of_lt (by wr_omega), zero_add]
     have h2 : (c.h * j + t) % c.h = t := by
-      rw [add_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
+      rw [add_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by wr_omega)]
     rw [h1, h2]
 
 /-! ### The host code -/
@@ -217,21 +217,21 @@ theorem randFrom_tri {c : Cfg} {w : ℕ} {p : Program} {ω : ℕ → Bool} (htop
     simp only [List.length_cons, Nat.add_right_cancel_iff] at hz
     have hbw : 2 ^ c.bits j < 2 ^ w :=
       Nat.pow_lt_pow_right (by norm_num) ((bits_le htop j).trans_lt hhw)
-    set ρ₁ := Function.update ρ 5 (readWord ω P w) with hρ₁
+    wr_set ρ₁ := Function.update ρ 5 (readWord ω P w) with hρ₁
     have h0 : ρ₁ 0 = ρ 0 := by simp [ρ₁]
     have h5 : ρ₁ 5 = readWord ω P w := by simp [ρ₁]
-    set a := ρ 0 + (r * c.L + j) with ha
+    wr_set a := ρ 0 + (r * c.L + j) with ha
     have hst := Tri.store (w := w) (p := p) (ρ := ρ₁) (c := k - 1 - 1 - 1)
       (H := Assn.list (a + 1) zs) (x := a) (v₀ := z) (v := readWord ω P w % 2 ^ c.bits j)
       (a := .bin .add (.reg 0) (.const (r * c.L + j)))
       (e := .bin .mod (.reg 5) (.const (2 ^ c.bits j)))
-      ((EvalsTo.add (EvalsTo.reg 0) (EvalsTo.const (by omega)) (by rw [h0]; omega)).congr_val
+      ((EvalsTo.add (EvalsTo.reg 0) (EvalsTo.const (by wr_omega)) (by rw [h0]; wr_omega)).congr_val
         (by rw [h0]))
       ((EvalsTo.bin (op := .mod) (EvalsTo.reg 5) (EvalsTo.const hbw) (by
         show ρ₁ 5 % 2 ^ c.bits j < 2 ^ w
         exact (Nat.mod_lt _ (by positivity)).trans hbw)).congr_val (by rw [h5]; rfl))
-    have hrest := ih (j + 1) zs (P + w) ρ₁ (k - 1 - 1 - 1 - 7) hz (by omega) (by rw [h0]; omega)
-    rw [h0, show ρ 0 + (r * c.L + (j + 1)) = a + 1 by omega] at hrest
+    have hrest := ih (j + 1) zs (P + w) ρ₁ (k - 1 - 1 - 1 - 7) hz (by wr_omega) (by rw [h0]; wr_omega)
+    rw [h0, show ρ 0 + (r * c.L + (j + 1)) = a + 1 by wr_omega] at hrest
     have hrest' := hrest.frame (a ↦ readWord ω P w % 2 ^ c.bits j)
     simp only [Cfg.randFrom, Assn.list_cons]
     refine TriPos.seq_std (TriPos.seq_std (TriPos.rand_std 5)
@@ -259,14 +259,14 @@ theorem OkW.w'_le {c : Cfg} {w' : ℕ} (hW : c.OkW w') (hD : 1 ≤ c.D) : w' ≤
   have := hW.top_le
   have : c.h * c.D = (c.D - 1) * c.h + c.h := by
     rw [mul_comm, ← Nat.succ_mul, Nat.succ_eq_add_one, Nat.sub_add_cancel hD]
-  omega
+  wr_omega
 
 /-- **The limbs of a guest random word** are the limbs that the host code writes. -/
 theorem limbsOf_readWord_wideBits {c : Cfg} {w w' : ℕ} (hW : c.OkW w') (hh : 1 ≤ c.h)
     (hD : 1 ≤ c.D) (hDL : c.D ≤ c.L) (hhw : c.h < w) (ω : ℕ → Bool) (m : ℕ) :
     limbsOf c.L c.h (readWord (wideBits w w' c.h c.D ω) (m * w') w') =
       randLimbs c w ω (m * (c.D * w)) 0 c.D ++ List.replicate (c.L - c.D) 0 := by
-  refine List.ext_getElem (by simp [randLimbs]; omega) fun i h1 h2 => ?_
+  refine List.ext_getElem (by simp [randLimbs]; wr_omega) fun i h1 h2 => ?_
   simp only [length_limbsOf] at h1
   simp only [limbsOf, List.getElem_map, List.getElem_range]
   by_cases hi : i < c.D
@@ -277,7 +277,7 @@ theorem limbsOf_readWord_wideBits {c : Cfg} {w w' : ℕ} (hW : c.OkW w') (hh : 1
     rw [Nat.div_eq_of_lt, Nat.zero_mod]
     calc _ < 2 ^ w' := readWord_lt _ _ _
       _ ≤ 2 ^ (c.h * i) := Nat.pow_le_pow_right (by norm_num)
-          ((OkW.w'_le hW hD).trans (Nat.mul_le_mul_left _ (by omega)))
+          ((OkW.w'_le hW hD).trans (Nat.mul_le_mul_left _ (by wr_omega)))
 
 theorem storesAt_noRand (L s j : ℕ) (ls : List ℕ) : (storesAt L s j ls).NoRand := by
   induction ls generalizing j with
@@ -299,7 +299,7 @@ theorem randCode_tri {c : Cfg} {w : ℕ} {p : Program} {ω : ℕ → Bool} (htop
   have hsplit := Assn.list_append (ρ 0 + r * c.L) (zs.take c.D) (zs.drop c.D)
   rw [List.take_append_drop, List.length_take, hz, Nat.min_eq_left hDL] at hsplit
   have hA := randFrom_tri (p := p) (ω := ω) htop hhw (r := r) c.D 0 (zs.take c.D) P ρ (k - 1)
-    (by simp; omega) (by omega) (by omega)
+    (by simp; wr_omega) (by wr_omega) (by wr_omega)
   rw [add_zero] at hA
   have hA' := hA.frame (Assn.list (ρ 0 + r * c.L + c.D) (zs.drop c.D))
   rw [Cfg.randCode, hsplit, Assn.list_append]
@@ -316,7 +316,7 @@ theorem randCode_tri {c : Cfg} {w : ℕ} {p : Program} {ω : ℕ → Bool} (htop
     have h0 : ρ₀ 0 = ρ 0 := hρ 0 (by decide)
     have hst := storesAt_tri (L := c.L) (w := w) (p := p) (s := r) (ρ := ρ₀) (j := c.D)
       (ls := List.replicate (c.L - c.D) 0) (zs := zs.drop c.D) (c := k - 1 - (10 * c.D + 1))
-      (by simp [hz]) (by simp) (by simp; omega) (by simp; rw [h0]; omega)
+      (by simp [hz]) (by simp) (by simp; wr_omega) (by simp; rw [h0]; wr_omega)
     rw [h0, show ρ 0 + (r * c.L + c.D) = ρ 0 + r * c.L + c.D by ring] at hst
     refine (TriPos.std_of_tri (Tri.frame_std hst
       (Assn.list (ρ 0 + r * c.L) (randLimbs c w ω P 0 c.D))) (keepsPosS_simple ?_ ?_) n₀).mono_post

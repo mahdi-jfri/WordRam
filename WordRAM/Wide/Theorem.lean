@@ -65,11 +65,11 @@ theorem free_lay (l : Lay) {w G : ℕ} (hw : G + l.oH + 1 < 2 ^ w) :
   have e3 : l.oF = l.oK + l.D := rfl
   have e4 : l.oH = l.oF + l.N * l.L := rfl
   simp only [mul_assoc]
-  rw [← free_add_at (G + l.oH) (2 ^ w - (G + l.oH) - 1) 1 (2 ^ w - 1) (by omega),
-    ← free_add_at (G + l.oF) (l.N * l.L) _ (G + l.oH) (by omega),
-    ← free_add_at (G + l.oK) l.D _ (G + l.oF) (by omega),
-    ← free_add_at (G + l.oR) (l.L + 2 ^ l.h) _ (G + l.oK) (by omega),
-    ← free_add_at G 1 _ (G + l.oR) (by omega)]
+  rw [← free_add_at (G + l.oH) (2 ^ w - (G + l.oH) - 1) 1 (2 ^ w - 1) (by wr_omega),
+    ← free_add_at (G + l.oF) (l.N * l.L) _ (G + l.oH) (by wr_omega),
+    ← free_add_at (G + l.oK) l.D _ (G + l.oF) (by wr_omega),
+    ← free_add_at (G + l.oR) (l.L + 2 ^ l.h) _ (G + l.oK) (by wr_omega),
+    ← free_add_at G 1 _ (G + l.oR) (by wr_omega)]
   congr 1
   sep_omega
 
@@ -103,7 +103,7 @@ theorem buildF_initMem (x : List ℕ) : buildF x x.length = initMem x := by
   simp only [buildF, initMem]
   split_ifs with hq
   · rfl
-  · rw [List.getD_eq_default _ _ (by omega)]
+  · rw [List.getD_eq_default _ _ (by wr_omega)]
 
 theorem keepsPosS_call {w : ℕ} {p : Program} {r f : ℕ} {args : List Expr} (hf : KeepsPos w p f) :
     KeepsPosS w p (.call r f args) :=
@@ -145,9 +145,9 @@ theorem entry_triPos {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} 
   have hRN := hc.R_N
   have hD1 := hc.one_le_D
   have hDL := hc.D_le
-  have hN : 1 ≤ c.N := by omega
-  have hL1 : 1 ≤ c.L := by omega
-  have hw1 : 1 < 2 ^ w := Nat.one_lt_two_pow (by have := hc.h_lt; omega)
+  have hN : 1 ≤ c.N := by wr_omega
+  have hL1 : 1 ≤ c.L := by wr_omega
+  have hw1 : 1 < 2 ^ w := Nat.one_lt_two_pow (by have := hc.h_lt; wr_omega)
   have hpowD : 2 ^ w' ≤ 2 ^ (c.h * c.D) := Nat.pow_le_pow_right (by norm_num) hc.w'_le
   have hpowL : 2 ^ (c.h * c.D) ≤ 2 ^ (c.h * c.L) :=
     Nat.pow_le_pow_right (by norm_num) (Nat.mul_le_mul_left _ hDL)
@@ -167,8 +167,8 @@ theorem entry_triPos {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} 
   have hlo : o₁.value < 2 ^ w' := (Runs.wordsOk hrun hgw).2
   have hlw : o₁.value < 2 ^ w := by
     have : o₁.value ≤ c.L * o₁.value := Nat.le_mul_of_pos_left _ hL1
-    omega
-  have hRL : c.R * c.L ≤ c.N * c.L := Nat.mul_le_mul_right _ (by omega)
+    wr_omega
+  have hRL : c.R * c.L ≤ c.N * c.L := Nat.mul_le_mul_right _ (by wr_omega)
   have hpos0 : hostPos c w w' (startState [x.length] (initMem x) 0).pos = 0 := by
     simp [hostPos, startState]
   obtain ⟨M, hM⟩ : ∃ M, M = 2 ^ w - (c.L * x.length + c.lay.oH) - 1 := ⟨_, rfl⟩
@@ -211,11 +211,11 @@ theorem entry_triPos {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} 
       sep_entail
     obtain ⟨hh1, hh2, hh3⟩ := hhh
     -- the guest code
-    have hF : c.L * x.length + c.lay.oF + c.N * c.L < 2 ^ w := by omega
+    have hF : c.L * x.length + c.lay.oF + c.N * c.L < 2 ^ w := by wr_omega
     have hS := stmt_sim (ω := ω) hc hk hW hLB hQ k₁ body (startState [x.length] (initMem x) 0) o₁
       st₁ hrun hgw (dvd_zero _) hreg hdep (c.L * x.length + c.lay.oF)
-      (c.L * x.length + c.lay.oR) hp₁ (c.L * x.length + c.lay.oH + M - hp₁) hF (by omega)
-      (by omega) (by omega) (by omega)
+      (c.L * x.length + c.lay.oR) hp₁ (c.L * x.length + c.lay.oH + M - hp₁) hF (by wr_omega)
+      (by wr_omega) (by wr_omega) (by wr_omega)
     have hP := proc_sim (ω := ω) hc hk hF hS
     have hcall := TriPos.call_body (r := 3) (ρ := Function.update (argRegs [c.L * x.length]) 1 hp₁)
       (c := ((8 + ((62 * c.D + 17 * c.L + 80) * o₁.value + 20 * c.L + 60 + 3) : ℕ) : ℤ))
@@ -223,12 +223,12 @@ theorem entry_triPos {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} 
       (args := [.bin .add (.reg 0) (.const c.lay.oF), .reg 1,
         .bin .add (.reg 0) (.const c.lay.oR)]) hproc0 hP
       (fun n => EvalsArgs.cons
-        (EvalsTo.add (EvalsTo.reg_eq (r := 0) (by simp [argRegs])) (EvalsTo.const (by omega))
-          (by omega))
+        (EvalsTo.add (EvalsTo.reg_eq (r := 0) (by simp [argRegs])) (EvalsTo.const (by wr_omega))
+          (by wr_omega))
         (EvalsArgs.cons (EvalsTo.reg_eq (r := 1) (by simp))
           (EvalsArgs.cons
-            (EvalsTo.add (EvalsTo.reg_eq (r := 0) (by simp [argRegs])) (EvalsTo.const (by omega))
-              (by omega)) EvalsArgs.nil)))
+            (EvalsTo.add (EvalsTo.reg_eq (r := 0) (by simp [argRegs])) (EvalsTo.const (by wr_omega))
+              (by wr_omega)) EvalsArgs.nil)))
     -- the code after the guest code
     have hrest : TriPos w p ω (fun n ρ => ⨆ v : ℕ,
           ⌜ρ = Function.update (Function.update (argRegs [c.L * x.length]) 1 hp₁) 3 v⌝ *
@@ -253,7 +253,7 @@ theorem entry_triPos {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} 
         fun o n ρ => Assn.pure_mul_le.mpr fun _ => Assn.le_mul_gc _
       · obtain ⟨hg, hv1, hv2⟩ := hgv
         have hgm : (List.range o₁.value).map g = (List.range o₁.value).map st₁.mem :=
-          List.map_congr_left fun a ha => hg a (by rw [List.mem_range] at ha; omega)
+          List.map_congr_left fun a ha => hg a (by rw [List.mem_range] at ha; wr_omega)
         refine (tri_call_of (r := 4) hpostM
           (x := (o₁.value, vals, g, hp₁ + (c.L * x.length + c.lay.oH + M - hp₁) - v, ks'))
           (vs := [c.L * x.length, v])
@@ -311,7 +311,7 @@ theorem entry_triPos {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} 
   have hEC : entryCostA c A x.length o₁.value k₁ =
       ((72 * c.D + 17 * c.L + 80) * x.length + 22 * c.L + 60) + (Cr + 2) + 1 := by
     rw [entryCostA, hCr]; ring
-  rw [free_lay c.lay (G := c.L * x.length) (w := w) (by omega), hEC]
+  rw [free_lay c.lay (G := c.L * x.length) (w := w) (by wr_omega), hEC]
   simp only [entryPreSpec]
   sep_entail
 
@@ -347,7 +347,7 @@ theorem entryB_tri {w : ℕ} {p : Program} {mv : ℕ}
     (Q := fun ρ => ⨆ r : ℕ, ⌜ρ = Function.update ρ₂ 5 r⌝ * $ ((2 : ℕ) : ℤ) *
       Assn.list 0 (zs.drop k ++ zs.drop m))
     (EvalsArgs.cons (EvalsTo.reg_eq (r := 3) (v := 0 + k) (by simp [h3]))
-      (EvalsArgs.cons (EvalsTo.const (by omega)) (EvalsArgs.cons (EvalsTo.reg_eq h4)
+      (EvalsArgs.cons (EvalsTo.const (by wr_omega)) (EvalsArgs.cons (EvalsTo.reg_eq h4)
         EvalsArgs.nil)))
     (by simp only [Spec.withCost, mul_one]; exact Assn.le_mul_gc _) fun v => ?_
   · refine (Tri.seq_normal h1 h2).conseq (fun ρ => ?_) fun o ρ => Assn.le_mul_gc _
@@ -405,11 +405,11 @@ theorem wide_runsTo {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {
   have hy' : y = (List.range o₁.value).map st₁.mem := by
     rw [← hy]; simp
   have hyl : y.length = o₁.value := by rw [hy']; simp
-  have hk₁ : k₁ ≤ argsSize [.const x.length] + k₁ + 1 := by omega
+  have hk₁ : k₁ ≤ argsSize [.const x.length] + k₁ + 1 := by wr_omega
   have hRN := hc.R_N
   have hDL := hc.D_le
-  have hL1 : 1 ≤ c.L := by have := hc.one_le_D; omega
-  have hw1 : 1 < 2 ^ w := Nat.one_lt_two_pow (by have := hc.h_lt; omega)
+  have hL1 : 1 ≤ c.L := by have := hc.one_le_D; wr_omega
+  have hw1 : 1 < 2 ^ w := Nat.one_lt_two_pow (by have := hc.h_lt; wr_omega)
   have hSk : Sp c * k₁ ≤ Sp c * (argsSize [.const x.length] + k₁ + 1) :=
     Nat.mul_le_mul_left _ hk₁
   have hKk : KS c A * k₁ ≤ KS c A * (argsSize [.const x.length] + k₁ + 1) :=
@@ -418,19 +418,19 @@ theorem wide_runsTo {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {
   rw [hyl] at hsp
   have hEL : (encode c.L c.h x).length = c.L * x.length := length_encode _ _ _
   have ht := entry_triPos (ω := ω) hc hk hW hLB hQ hpre hb hpost hout hput hputL hget hkpre
-    hkpost hbody hrun₁ hlen hx (by omega)
+    hkpost hbody hrun₁ hlen hx (by wr_omega)
   rw [← hEL] at ht
   -- the start of the host run
   generalize hin : encode c.L c.h x = input at ht hEL
   obtain ⟨T, hT⟩ : ∃ T, T = entryCostA c A x.length o₁.value k₁ := ⟨_, rfl⟩
   rw [← hT] at ht
-  have hlenI : input.length < 2 ^ w := by omega
+  have hlenI : input.length < 2 ^ w := by wr_omega
   have hwords : ∀ v ∈ input, v < 2 ^ w := by
     rw [← hin]; exact mem_encode_lt (Nat.pow_le_pow_right (by norm_num) hc.h_lt.le)
   have hlist : ListAt (initMem input) 0 (input ++ List.replicate (2 ^ w - input.length) 0) :=
     listAt_append.mpr ⟨listAt_initMem input,
-      (zeroFrom_initMem input).listAt_replicate (by omega)⟩
-  obtain ⟨h, hl, hinh, hok⟩ := Assn.exists_list_of_listAt (w := w) hlist (by simp; omega)
+      (zeroFrom_initMem input).listAt_replicate (by wr_omega)⟩
+  obtain ⟨h, hl, hinh, hok⟩ := Assn.exists_list_of_listAt (w := w) hlist (by simp; wr_omega)
   rw [Assn.list_append, zero_add] at hl
   have hmem : ∀ a, initMem input a < 2 ^ w := by
     intro a
@@ -466,7 +466,7 @@ theorem wide_runsTo {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {
   have hz : ((List.range (hp' + m)).map stA.mem).length = hp' + m := by simp
   have hlz : ListAt stA.mem 0 ((List.range (hp' + m)).map stA.mem) := fun i hi => by
     simp only [List.getElem_map, List.getElem_range, zero_add]
-  obtain ⟨hB, hlB, hinB, hokB⟩ := Assn.exists_list_of_listAt (w := w) hlz (by rw [hz]; omega)
+  obtain ⟨hB, hlB, hinB, hokB⟩ := Assn.exists_list_of_listAt (w := w) hlz (by rw [hz]; wr_omega)
   have htB := entryB_tri hmv hw1 hz (ρ₂ := stA.regs) hhp.symm h4
   obtain ⟨oB, stB, kB, h'', hrunB, ⟨c'', hq''⟩, hin'', -, -, -, hkB⟩ :=
     Tri.runs htB (fun o ρ => (Assn.noDebt_pure _).mul (Assn.noDebt_list _ _)) (st := stA)
@@ -479,7 +479,7 @@ theorem wide_runsTo {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {
       encode c.L c.h ((List.range o₁.value).map st₁.mem) := by
     refine List.ext_getElem (by simp [hmL]) fun i hi _ => ?_
     simp only [List.getElem_drop, List.getElem_map, List.getElem_range]
-    exact hat i (by simp [hmL] at hi ⊢; omega)
+    exact hat i (by simp [hmL] at hi ⊢; wr_omega)
   rw [hdrop] at hatB
   have hrunBody : Runs w p ω (entryBody c.lay.oR c.lay.oF pre c.base post mv)
       (startState [input.length] (initMem input) 0) (.returned m) stB (kA + kB + 1) :=
@@ -495,17 +495,17 @@ theorem wide_runsTo {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {
     simp only [List.getElem_map, List.getElem_range]
     simp only [List.length_map, List.length_range] at hi
     have hi' : i < (encode c.L c.h ((List.range o₁.value).map st₁.mem)).length := by
-      simp only [length_encode, List.length_map, List.length_range]; omega
-    have := hatB i (by simp at hi' ⊢; omega)
+      simp only [length_encode, List.length_map, List.length_range]; wr_omega
+    have := hatB i (by simp at hi' ⊢; wr_omega)
     rw [zero_add, List.getElem_append_left hi'] at this
     exact this
-  · have hA : kA ≤ T := by omega
-    have hBk : kB ≤ 20 * m + 17 := by omega
+  · have hA : kA ≤ T := by wr_omega
+    have hBk : kB ≤ 20 * m + 17 := by wr_omega
     have hmono : entryCostA c A x.length o₁.value k₁ ≤
         entryCostA c A x.length o₁.value (argsSize [.const x.length] + k₁ + 1) := by
-      simp only [entryCostA]; omega
+      simp only [entryCostA]; wr_omega
     have ha : argsSize [Expr.const input.length] = 1 := rfl
     rw [entryCost, hyl, ← hm]
-    omega
+    wr_omega
 
 end WordRAM.Wide

@@ -38,10 +38,10 @@ theorem putArgs_cons (cv : ℕ → ℕ) (i v : ℕ) (vs : List ℕ) :
   ext j
   simp only [putArgs]
   rcases lt_trichotomy j i with hj | rfl | hj
-  · rw [ite_eq_left (by omega), ite_eq_left hj, Function.update_of_ne (by omega)]
+  · rw [ite_eq_left (by wr_omega), ite_eq_left hj, Function.update_of_ne (by wr_omega)]
   · simp
-  · rw [ite_eq_right (by omega), ite_eq_right (by omega), Function.update_of_ne (by omega),
-      show j - i = (j - (i + 1)) + 1 by omega, List.getD_cons_succ]
+  · rw [ite_eq_right (by wr_omega), ite_eq_right (by wr_omega), Function.update_of_ne (by wr_omega),
+      show j - i = (j - (i + 1)) + 1 by wr_omega, List.getD_cons_succ]
 
 /-- **The code of the arguments.** With the caller frame at `F` (register `0`) and the callee
 frame at `F'` (register `4`), `argsCode i args` writes the values `vs` of `args` into slots
@@ -62,8 +62,8 @@ theorem argsCode_triR {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok 
           ∀ j < c.N, putArgs cv i vs j < 2 ^ w'⌝ *
           (wides c.L c.h F c.N u * wides c.L c.h F' c.N (putArgs cv i vs) *
             trie c.L c.h c.D rt g * X)) := by
-  have hL := L_lt hF (by have := hc.R_N; omega)
-  have hRN : c.R < c.N := by have := hc.R_N; omega
+  have hL := L_lt hF (by have := hc.R_N; wr_omega)
+  have hRN : c.R < c.N := by have := hc.R_N; wr_omega
   obtain ⟨hR1, hR2, -⟩ := slot_bounds hF hRN
   intro args
   induction args with
@@ -90,10 +90,10 @@ theorem argsCode_triR {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok 
     simp only [argsDepth] at hN
     simp only [List.length_cons] at hi
     have hvw : v < 2 ^ w' := Expr.eval_lt hgw.1 hgw.2 ha
-    have hiN : i < c.N := by omega
+    have hiN : i < c.N := by wr_omega
     obtain ⟨hi1, hi2, -⟩ := slot_bounds hF' hiN
     have hE := expr_sim hc hgw hg (ρ₀ := ρ₀) (by rw [h0]; exact hF) a v c.R (c.R + 1) vals ha
-      (by omega) le_rfl (by omega) (by omega) hregs hb
+      (by wr_omega) le_rfl (by wr_omega) (by wr_omega) hregs hb
     rw [h0, h2] at hE
     have hE' : TriR w p ρ₀ ($ ((KE c A * a.size : ℕ) : ℤ) *
         (wides c.L c.h F c.N vals * trie c.L c.h c.D rt g) * (wides c.L c.h F' c.N cv * X))
@@ -130,7 +130,7 @@ theorem argsCode_triR {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok 
         by_cases hji : j = i
         · subst hji; simpa
         · rw [Function.update_of_ne hji]; exact hcv j hj
-      refine (ih (i + 1) vs' u (Function.update cv i v) has (le_of_max_le_right hR) (by omega) (by omega)
+      refine (ih (i + 1) vs' u (Function.update cv i v) has (le_of_max_le_right hR) (by wr_omega) (by wr_omega)
         (fun j hj => (hu1 j hj).trans (hregs j hj)) hu2 hcv1).conseq
         (le_of_eq' (mul_comm _ _)) ?_
       rw [putArgs_cons]
@@ -199,10 +199,10 @@ theorem proc_sim {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : �
       (simPost c w w' o₁ st₁ F rt hp m S)) :
     TriPos w p ω (fun n ρ => ⌜ρ = argRegs [F, hp, rt]⌝ * procPre c w w' gst F rt hp m C n)
       (c.proc body) (fun o n _ => procPost c w w' st₁ o₁.value F rt hp m S o.value n) := by
-  have hL := L_lt hF (by have := hc.R_N; omega)
-  have hRN : c.R < c.N := by have := hc.R_N; omega
+  have hL := L_lt hF (by have := hc.R_N; wr_omega)
+  have hRN : c.R < c.N := by have := hc.R_N; wr_omega
   obtain ⟨hR1, hR2, -⟩ := slot_bounds hF hRN
-  have hw1 : 1 < 2 ^ w := by have := hc.h_lt; exact Nat.one_lt_two_pow (by omega)
+  have hw1 : 1 < 2 ^ w := by have := hc.h_lt; exact Nat.one_lt_two_pow (by wr_omega)
   obtain ⟨a0, a1, a2⟩ := argRegs_three F hp rt
   refine (TriPos.seq (R := fun o n ρ => simPost c w w' o₁ st₁ F rt hp m S o n ρ *
       $ ((14 * c.L + 29 : ℕ) : ℤ)) (hbody.frame _) ?_ ?_).mono_pre fun n ρ => ?_
@@ -255,7 +255,7 @@ theorem proc_sim {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : �
               refine Assn.pure_mul_le.mpr fun hh => ?_
               obtain rfl : a = F + c.R * c.L := (List.cons.inj hh.1).1.symm
               refine le_iSup_pure_gc (Function.update vals c.R 0) ⟨by simp, fun i hi =>
-                  Function.update_of_ne (by omega) _ _, fun i hi => by
+                  Function.update_of_ne (by wr_omega) _ _, fun i hi => by
                     by_cases hi' : i = c.R
                     · subst hi'; simp
                     · rw [Function.update_of_ne hi']; exact hb i hi⟩ ?_
@@ -271,7 +271,7 @@ theorem proc_sim {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : �
         · simp only [stdPre]; rw [Assn.pure_and]; ac_rfl
         · simp only [procPost]
           sep_entail
-      · simp only [simPost, simPostR, retφ]
+      · simp only [simPost, simPostR, retφ, outRel]
         sep_entail
   · -- a return in the body
     intro u n ρ

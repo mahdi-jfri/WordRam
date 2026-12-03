@@ -129,16 +129,16 @@ theorem lowerBound_meets {w : ℕ} {p : Program} {f : ℕ} (hw : 2 < 2 ^ w)
     (fun q => q.2.1 - q.1) with ⟨lo, hi, mid⟩
   · sep_run
     · intro j hj
-      have hm : xs.getD mid_1 0 < k := by rw [List.getD_eq_getElem _ _ (by omega)]; exact hcond_1
+      have hm : xs.getD mid_1 0 < k := by rw [List.getD_eq_getElem _ _ (by wr_omega)]; exact hcond_1
       rcases Nat.lt_or_ge j lo with hl | hl
       · exact hinv_2 j hl
-      · exact lt_of_le_of_lt (h j mid_1 (by omega) (by omega)) hm
+      · exact lt_of_le_of_lt (h j mid_1 (by wr_omega) (by wr_omega)) hm
     · intro j hj hjn
-      have hm : k ≤ xs.getD mid_1 0 := by rw [List.getD_eq_getElem _ _ (by omega)]; exact hcond_1
+      have hm : k ≤ xs.getD mid_1 0 := by rw [List.getD_eq_getElem _ _ (by wr_omega)]; exact hcond_1
       exact le_trans hm (h mid_1 j hj hjn)
   · sep_run
     intro j hj hjn
-    exact hinv_3 j (by omega) hjn
+    exact hinv_3 j (by wr_omega) hjn
 
 /-! ### Allocation from the tank, and a call -/
 
@@ -213,7 +213,7 @@ theorem sum_take_succ {xs : List ℕ} {k : ℕ} (hk : k < xs.length) :
     List.drop_eq_getElem_cons hk]; simp [List.getElem?_eq_getElem hk]
 
 theorem sum_take_le (xs : List ℕ) (k : ℕ) : (xs.take k).sum ≤ xs.sum := by
-  have := List.sum_take_add_sum_drop xs k; omega
+  have := List.sum_take_add_sum_drop xs k; wr_omega
 
 wram_def sumList (head) {
   s := 0
@@ -239,15 +239,15 @@ theorem sumList_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some
       19 * (xs.length - q.1) + 6, [lseg h q.2 (xs.take q.1), lseg q.2 0 (xs.drop q.1)]⟩ : SInv))
     (fun q => xs.length - q.1) from (0, h) with ⟨k, cur⟩
   · sep_apply lseg_open hcond
-    have hk : k < xs.length := by rw [Ne, List.drop_eq_nil_iff] at h_2; omega
+    have hk : k < xs.length := by rw [Ne, List.drop_eq_nil_iff] at h_2; wr_omega
     sep_run
     · rw [← sum_take_succ hk]; exact lt_of_le_of_lt (sum_take_le xs _) h_1
     · sep_apply lseg_snoc_take hcond hk h
       sep_entail
   · sep_apply lseg_zero
     sep_run
-    · exact List.take_of_length_le (by rw [List.drop_eq_nil_iff] at h_2; omega)
-    · rw [List.take_of_length_le (by rw [List.drop_eq_nil_iff] at h_2; omega)]
+    · exact List.take_of_length_le (by rw [List.drop_eq_nil_iff] at h_2; wr_omega)
+    · rw [List.take_of_length_le (by rw [List.drop_eq_nil_iff] at h_2; wr_omega)]
   · simp only [List.take_zero, lseg]; sep_entail
 
 /-! ### A long straight-line body -/
@@ -366,6 +366,6 @@ theorem fillZero_meets_linear {w : ℕ} {p : Program} {f : ℕ} (hw : 1 < 2 ^ w)
   simp only [fillZeroSpecK, fillZeroSpec]
   sep_entail
   have : (14 * xs.length + 12 : ℤ) ≤ K * (xs.length + 1) := by exact_mod_cast hK xs.length
-  omega
+  wr_omega
 
 end WordRAM.ExecTests

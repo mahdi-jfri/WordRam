@@ -87,7 +87,7 @@ theorem stackPop_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = som
     Meets w p f (stackPopSpec.withCost fun _ _ => 17) := by
   sep_enter ⟨cap, l, x⟩
   sep_words
-  have hl : l.length < cap := by simp at hwords; omega
+  have hl : l.length < cap := by simp at hwords; wr_omega
   sep_apply Assn.vec_concat hl x
   sep_run
   sep_apply Assn.vec_le_of_parts hl x
@@ -159,7 +159,7 @@ theorem noDebt_queue (a cap hd : ℕ) (l : List ℕ) : NoDebt (queue a cap hd l)
 
 /-- A block that is not empty, with its first cell taken out. -/
 theorem block_open {a n : ℕ} (hn : 0 < n) : block a n = ⨆ y, (a ↦ y) * block (a + 1) (n - 1) := by
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
+  obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by wr_omega⟩
   simpa using block_succ a k
 
 /-- One cell is a block of length one. -/
@@ -171,11 +171,11 @@ theorem queue_close_tail {a cap hd : ℕ} {l : List ℕ} (h : hd + l.length < ca
     (a ↦ hd) * (a + 1 ↦ hd + l.length + 1) * block (a + 2) hd * list (a + 2 + hd) l *
       (a + 2 + hd + l.length ↦ x) * block (a + 2 + hd + l.length + 1) (cap - hd - l.length - 1) ≤
     queue a cap hd (l ++ [x]) := by
-  rw [queue, list_concat, pure_of_holds (by simp; omega), one_mul]
+  rw [queue, list_concat, pure_of_holds (by simp; wr_omega), one_mul]
   simp only [List.length_append, List.length_singleton]
-  rw [show a + 2 + hd + (l.length + 1) = a + 2 + hd + l.length + 1 by omega,
-    show cap - hd - (l.length + 1) = cap - hd - l.length - 1 by omega,
-    show hd + (l.length + 1) = hd + l.length + 1 by omega]
+  rw [show a + 2 + hd + (l.length + 1) = a + 2 + hd + l.length + 1 by wr_omega,
+    show cap - hd - (l.length + 1) = cap - hd - l.length - 1 by wr_omega,
+    show hd + (l.length + 1) = hd + l.length + 1 by wr_omega]
   exact le_of_eq (by ac_rfl)
 
 /-- **Dequeue, last step.** The parts after the write of the head. -/
@@ -184,11 +184,11 @@ theorem queue_close_head {a cap hd x : ℕ} {l : List ℕ} (h : hd + (x :: l).le
       list (a + 2 + hd) (x :: l) * block (a + 2 + hd + (x :: l).length) (cap - hd - (x :: l).length) ≤
     queue a cap (hd + 1) l := by
   simp only [List.length_cons] at h ⊢
-  rw [queue, pure_of_holds (by omega), one_mul, list_cons, block_add (a + 2) hd 1]
-  rw [show a + 2 + (hd + 1) = a + 2 + hd + 1 by omega,
-    show a + 2 + hd + 1 + l.length = a + 2 + hd + (l.length + 1) by omega,
-    show cap - (hd + 1) - l.length = cap - hd - (l.length + 1) by omega,
-    show hd + 1 + l.length = hd + (l.length + 1) by omega]
+  rw [queue, pure_of_holds (by wr_omega), one_mul, list_cons, block_add (a + 2) hd 1]
+  rw [show a + 2 + (hd + 1) = a + 2 + hd + 1 by wr_omega,
+    show a + 2 + hd + 1 + l.length = a + 2 + hd + (l.length + 1) by wr_omega,
+    show cap - (hd + 1) - l.length = cap - hd - (l.length + 1) by wr_omega,
+    show hd + 1 + l.length = hd + (l.length + 1) by wr_omega]
   calc (a ↦ hd + 1) * (a + 1 ↦ hd + (l.length + 1)) * block (a + 2) hd *
         ((a + 2 + hd ↦ x) * list (a + 2 + hd + 1) l) *
         block (a + 2 + hd + (l.length + 1)) (cap - hd - (l.length + 1))
@@ -204,7 +204,7 @@ theorem list_replicate_le_queue_nil (a cap : ℕ) :
   rw [List.replicate_succ, List.replicate_succ, list_cons, list_cons, queue]
   simp only [List.length_nil, add_zero, block_zero, list_nil, mul_one,
     pure_of_holds (Nat.zero_le cap), one_mul, Nat.sub_zero, ← mul_assoc]
-  rw [show a + 1 + 1 = a + 2 by omega]
+  rw [show a + 1 + 1 = a + 2 by wr_omega]
   exact mul_le_mul_of_le le_rfl (list_le_block (by simp))
 
 end WordRAM.Assn
@@ -253,7 +253,7 @@ theorem enqueue_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some
     Meets w p f (enqueueSpec.withCost fun _ _ => 24) := by
   sep_enter ⟨cap, hd, l⟩
   sep_apply Assn.queue_eq a cap hd l
-  sep_apply Assn.block_open (a := a + 2 + hd + l.length) (n := cap - hd - l.length) (by omega)
+  sep_apply Assn.block_open (a := a + 2 + hd + l.length) (n := cap - hd - l.length) (by wr_omega)
   sep_run
   sep_apply Assn.queue_close_tail h x
   sep_entail

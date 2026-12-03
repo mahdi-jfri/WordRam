@@ -1,6 +1,8 @@
 module
 
 public import WordRAM.Sep.TacticApply
+public import WordRAM.Sep.FastSet
+public import WordRAM.Sep.FastLinarith
 public meta import WordRAM.Sep.TacticApply
 
 /-!
@@ -399,7 +401,7 @@ meta def evalUnder (w regs own e : Lean.Expr) (target : Option Lean.Expr := none
     rs.toArray.map (fun _ => none), atoms, #[]⟩
   let (v, cells) ← (dryEval ctx e : StateRefT (Array Cell) TacticM Lean.Expr).run #[]
   let v := target.getD v
-  let H ← mkAppM ``List.prod #[own]
+  let H ← assnProd own
   let lem ← mkAppOptM ``EvalsToW.of_regs #[w, regs, H, e, v]
   let .forallE _ innerTy _ _ ← inferType lem |
     throwError "sep: unexpected type of `EvalsToW.of_regs`"

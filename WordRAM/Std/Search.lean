@@ -52,7 +52,7 @@ theorem find_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some fi
     intro j hj
     rcases Nat.lt_or_ge j i with hj' | hj'
     · exact hinv_1 j hj'
-    · rw [show j = i by omega, hg]; exact hcond
+    · rw [show j = i by wr_omega, hg]; exact hcond
   · sep_run
 
 theorem find_meetsO {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some find) :
@@ -75,16 +75,16 @@ wram_def lowerBound (a, n, key) {
 range. -/
 theorem clog_half {d d' : ℕ} (hd : 1 ≤ d) (h : d' ≤ d / 2) :
     Nat.clog 2 (d' + 1) + 1 ≤ Nat.clog 2 (d + 1) := by
-  rw [Nat.clog_of_two_le (by norm_num) (by omega : 2 ≤ d + 1)]
-  exact Nat.add_le_add_right (Nat.clog_mono_right 2 (by omega)) 1
+  rw [Nat.clog_of_two_le (by norm_num) (by wr_omega : 2 ≤ d + 1)]
+  exact Nat.add_le_add_right (Nat.clog_mono_right 2 (by wr_omega)) 1
 
 /-- In a sorted list, a later entry is at least as large. -/
 theorem getD_le_getD_of_sorted {xs : List ℕ} (h : xs.Pairwise (· ≤ ·)) {i j : ℕ} (hij : i ≤ j)
     (hj : j < xs.length) : xs.getD i 0 ≤ xs.getD j 0 := by
-  rw [List.getD_eq_getElem _ _ (by omega), List.getD_eq_getElem _ _ hj]
+  rw [List.getD_eq_getElem _ _ (by wr_omega), List.getD_eq_getElem _ _ hj]
   rcases Nat.lt_or_ge i j with hlt | hge
-  · exact List.pairwise_iff_getElem.1 h i j (by omega) hj hlt
-  · simp [show i = j by omega]
+  · exact List.pairwise_iff_getElem.1 h i j (by wr_omega) hj hlt
+  · simp [show i = j by wr_omega]
 
 /-- `lowerBound` returns the first index of the sorted list `xs` whose value is at least `key`
 (or `xs.length`). -/
@@ -105,22 +105,22 @@ theorem lowerBound_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = s
       24 * Nat.clog 2 (q.2.1 - q.1 + 1) + 6, [Assn.list a xs]⟩ : SInv))
     (fun q => q.2.1 - q.1) with ⟨lo, hi, mid⟩
   · sep_run
-    · have := clog_half (d := hi - lo) (d' := hi - (mid_1 + 1)) (by omega) (by omega)
-      omega
+    · have := clog_half (d := hi - lo) (d' := hi - (mid_1 + 1)) (by wr_omega) (by wr_omega)
+      wr_omega
     · intro j hj
       rcases Nat.lt_or_ge j lo with hl | hl
       · exact hinv_2 j hl
-      · refine lt_of_le_of_lt (getD_le_getD_of_sorted h (by omega : j ≤ mid_1) (by omega)) ?_
-        rw [List.getD_eq_getElem _ _ (by omega)]; exact hcond_1
-    · have := clog_half (d := hi - lo) (d' := mid_1 - lo) (by omega) (by omega)
-      omega
+      · refine lt_of_le_of_lt (getD_le_getD_of_sorted h (by wr_omega : j ≤ mid_1) (by wr_omega)) ?_
+        rw [List.getD_eq_getElem _ _ (by wr_omega)]; exact hcond_1
+    · have := clog_half (d := hi - lo) (d' := mid_1 - lo) (by wr_omega) (by wr_omega)
+      wr_omega
     · intro j hj hjn
       refine le_trans ?_ (getD_le_getD_of_sorted h hj hjn)
-      rw [List.getD_eq_getElem _ _ (by omega)]; exact hcond_1
+      rw [List.getD_eq_getElem _ _ (by wr_omega)]; exact hcond_1
   · sep_run
-    exact fun j hj hjn => hinv_3 j (by omega) hjn
+    exact fun j hj hjn => hinv_3 j (by wr_omega) hjn
   · simp only [Nat.sub_zero]
-    omega
+    wr_omega
 
 theorem clog_succ_le_log_add_one (n : ℕ) : Nat.clog 2 (n + 1) ≤ Nat.log 2 n + 1 :=
   (Nat.clog_le_iff_le_pow (by norm_num)).2 (Nat.lt_pow_succ_log_self (by norm_num) n)
@@ -130,7 +130,7 @@ theorem lowerBound_meetsO {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = 
   refine MeetsO.of_meets (lowerBound_meets hp) ⟨44, fun xa => ?_⟩
   have := clog_succ_le_log_add_one xa.1.1.length
   dsimp only
-  omega
+  wr_omega
 
 /-! ### The module -/
 

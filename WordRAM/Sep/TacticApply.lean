@@ -110,8 +110,8 @@ meta def AGoal.expr (k : AGoal) (hs : List Lean.Expr) : MetaM Lean.Expr := do
   match k with
   | .se G => return { G with Hs := ← atomsLit hs }.expr
   | .le c R =>
-    let P ← mkAppM ``HMul.hMul #[← mkAppM ``Assn.credits #[c],
-      ← mkAppM ``List.prod #[← mkListLit assnTy hs]]
+    let P ← assnMul (← mkAppM ``Assn.credits #[c])
+      (← assnProd (← mkListLit assnTy hs))
     mkAppM ``LE.le #[P, R]
 
 /-- The name of a lemma for the kind `k`: `SE.n` or `SepLe.n`. -/
@@ -155,14 +155,14 @@ meta def prodGoal (g : MVarId) : TacticM MVarId := g.withContext do
   if pool && b.isAppOfArity ``List.prod 4 then return g
   let L ← mkListLit assnTy (← factors b)
   let heq ← mkFreshExprSyntheticOpaqueMVar
-    (← mkEq P (← mkAppM ``HMul.hMul #[a, ← mkAppM ``List.prod #[L]]))
+    (← mkEq P (← assnMul a (← assnProd L)))
   unless ← runTac heq.mvarId! (← `(tactic| simp only [List.prod_cons, List.prod_nil, mul_one,
       Assn.credits_zero, one_mul, mul_assoc])) do
     return g
   let f ← withLocalDeclD `X assnTy fun X => do
     mkLambdaFVars #[X] (← mkAppM ``LE.le #[X, R])
   let g' ← mkFreshExprSyntheticOpaqueMVar
-    (f.beta #[← mkAppM ``HMul.hMul #[a, ← mkAppM ``List.prod #[L]]])
+    (f.beta #[← assnMul a (← assnProd L)])
   g.assign (← mkAppM ``Eq.mpr #[← mkAppM ``congrArg #[f, heq], g'])
   return g'.mvarId!
 

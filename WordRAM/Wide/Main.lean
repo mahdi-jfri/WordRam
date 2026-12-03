@@ -62,11 +62,11 @@ theorem entryCost_eq (idx : WName → ℕ) (n l k : ℕ) :
 
 theorem cost_mono (n l : ℕ) {k k' : ℕ} (hk : k' ≤ k) : P.cost n l k' ≤ P.cost n l k := by
   have := Nat.mul_le_mul_left (P.A + 90 * P.D + 57 * P.L + 200) hk
-  simp only [cost]; omega
+  simp only [cost]; wr_omega
 
 theorem need_mono (n l : ℕ) {k k' : ℕ} (hk : k' ≤ k) : P.need n l k' ≤ P.need n l k := by
   have := Nat.mul_le_mul_left P.space hk
-  simp only [need]; omega
+  simp only [need]; wr_omega
 
 end Par
 
@@ -85,7 +85,7 @@ theorem wide_main (P : Par) {w w' : ℕ} {Q : Program} {ω : ℕ → Bool}
       cost ≤ P.cost x.length y.length k := by
   have hW' : (P.cfg (linkIndex (P.mods Q))).OkW w' := ⟨hW.w'_eq, hW.one_le_top, hW.top_le⟩
   have eH : P.lay.oH = 1 + (P.L + 2 ^ P.h) + P.D + P.N * P.L := rfl
-  have h3L : 3 * P.L ≤ P.N * P.L := Nat.mul_le_mul_right _ (by have := hs.R_N; omega)
+  have h3L : 3 * P.L ≤ P.N * P.L := Nat.mul_le_mul_right _ (by have := hs.R_N; wr_omega)
   have hn : P.need x.length y.length k = spaceNeed (P.cfg (linkIndex (P.mods Q))) x.length
       y.length k := rfl
   have hLB : P.L + 2 ^ P.h < 2 ^ w := by simp only [Par.need] at hsp; sep_omega

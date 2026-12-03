@@ -231,7 +231,7 @@ theorem expr_sim {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w' 
   have hwD : 2 ^ w' ≤ 2 ^ (c.h * c.D) := Nat.pow_le_pow_right (by norm_num) hc.w'_le
   have hDLp : 2 ^ (c.h * c.D) ≤ 2 ^ (c.h * c.L) :=
     Nat.pow_le_pow_right (by norm_num) (Nat.mul_le_mul_left _ hDL)
-  have hw1 : 1 < 2 ^ w := Nat.one_lt_two_pow (by have := hc.h_lt; omega)
+  have hw1 : 1 < 2 ^ w := Nat.one_lt_two_pow (by have := hc.h_lt; wr_omega)
   have hlimb : ∀ x l, l ∈ limbsOf c.L c.h x → l < 2 ^ w := fun x l hl =>
     lt_trans (lt_of_mem_limbsOf hl) hhw
   -- every slot address is a word
@@ -239,11 +239,11 @@ theorem expr_sim {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w' 
       ρ₀ 0 + s * c.L + c.L ≤ ρ₀ 0 + c.N * c.L := by
     intro s hs
     have : s * c.L + c.L ≤ c.N * c.L := by rw [← Nat.add_one_mul]; exact Nat.mul_le_mul_right _ hs
-    omega
+    wr_omega
   have hL : c.L < 2 ^ w := by
-    have := hslot 0 (by have := hc.R_N; omega)
-    have : c.L ≤ c.N * c.L := Nat.le_mul_of_pos_left _ (by have := hc.R_N; omega)
-    omega
+    have := hslot 0 (by have := hc.R_N; wr_omega)
+    have : c.L ≤ c.N * c.L := Nat.le_mul_of_pos_left _ (by have := hc.R_N; wr_omega)
+    wr_omega
   intro e
   induction e with
   | const k =>
@@ -255,7 +255,7 @@ theorem expr_sim {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w' 
     have hv : v = k := by
       simp only [Expr.eval, hk, ite_true, Option.some.injEq] at he; exact he.symm
     subst hv
-    have hdN : dst < c.N := by simp only [exprDepth] at hN; omega
+    have hdN : dst < c.N := by simp only [exprDepth] at hN; wr_omega
     obtain ⟨hs1, hs2, hs3⟩ := hslot dst hdN
     refine TriR.conseq (P := $ ((6 * c.L + 1 : ℕ) : ℤ) *
         ((widesEx c.L c.h (ρ₀ 0) c.N vals {dst} * trie c.L c.h c.D (ρ₀ 2) g) *
@@ -266,14 +266,14 @@ theorem expr_sim {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w' 
       have h0 : ρ₁ 0 = ρ₀ 0 := hρ₁ 0 (by decide)
       have hst := storesAt_tri (L := c.L) (w := w) (p := p) (s := dst) (ρ := ρ₁) (j := 0)
         (ls := limbsOf c.L c.h v) (zs := limbsOf c.L c.h (vals dst))
-        (c := ((6 * c.L + 1 : ℕ) : ℤ)) (by simp) (hlimb v) (by simp; omega) (by simp; omega)
+        (c := ((6 * c.L + 1 : ℕ) : ℤ)) (by simp) (hlimb v) (by simp; wr_omega) (by simp; wr_omega)
       rw [h0] at hst
       exact Tri.post_std (Tri.frame_std hst _) (by simp) rfl
     · rw [wides_one hdN, add_zero]
       simp only [Expr.size, KE]
       sep_entail
     · refine exprPost_intro (Function.update vals dst v) (by simp)
-        (fun i hi => Function.update_of_ne (by omega) _ _) (fun i hi => ?_) ?_
+        (fun i hi => Function.update_of_ne (by wr_omega) _ _) (fun i hi => ?_) ?_
       · by_cases hid : i = dst
         · subst hid; simp [hk]
         · rw [Function.update_of_ne hid]; exact hb i hi
@@ -284,10 +284,10 @@ theorem expr_sim {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w' 
     have hv : v = gst.regs r := by
       simp only [Expr.eval, Option.some.injEq] at he; exact he.symm
     subst hv
-    have hr : r < c.R := by simp only [Expr.regBound] at hR; omega
-    have hdN : dst < c.N := by simp only [exprDepth] at hN; omega
-    have hrN : r < c.N := by omega
-    have hrd : r ≠ dst := by omega
+    have hr : r < c.R := by simp only [Expr.regBound] at hR; wr_omega
+    have hdN : dst < c.N := by simp only [exprDepth] at hN; wr_omega
+    have hrN : r < c.N := by wr_omega
+    have hrd : r ≠ dst := by wr_omega
     obtain ⟨hs1, hs2, hs3⟩ := hslot dst hdN
     obtain ⟨hr1, hr2, hr3⟩ := hslot r hrN
     have hcall := TriR.call (ρ₀ := ρ₀) (args := [c.slot 0 r, c.slot 0 dst, .const c.L])
@@ -312,7 +312,7 @@ theorem expr_sim {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w' 
       simp only [WordRAM.Std.copySpec]
       sep_entail
       refine exprPost_intro (Function.update vals dst (vals r)) (by simp [hregs r hr])
-        (fun i hi => Function.update_of_ne (by omega) _ _) (fun i hi => ?_) ?_
+        (fun i hi => Function.update_of_ne (by wr_omega) _ _) (fun i hi => ?_) ?_
       · by_cases hid : i = dst
         · subst hid; simp [hb r hrN]
         · rw [Function.update_of_ne hid]; exact hb i hi
@@ -328,20 +328,20 @@ theorem expr_sim {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w' 
     subst hv
     have hxw : x < 2 ^ w' := Expr.eval_lt hgw.1 hgw.2 hax
     simp only [exprDepth] at hN
-    have hdN : dst < c.N := by omega
-    have htN : tmp < c.N := by omega
-    have htd : tmp ≠ dst := by omega
+    have hdN : dst < c.N := by wr_omega
+    have htN : tmp < c.N := by wr_omega
+    have htd : tmp ≠ dst := by wr_omega
     obtain ⟨hs1, hs2, hs3⟩ := hslot dst hdN
     obtain ⟨ht1, ht2, ht3⟩ := hslot tmp htN
-    have hA := iha x tmp (tmp + 1) vals hax (by simpa [Expr.regBound] using hR) (by omega)
-      (by omega) (by omega) hregs hb
-    have hD : c.D < 2 ^ w := by omega
+    have hA := iha x tmp (tmp + 1) vals hax (by simpa [Expr.regBound] using hR) (by wr_omega)
+      (by wr_omega) (by wr_omega) hregs hb
+    have hD : c.D < 2 ^ w := by wr_omega
     refine TriR.conseq (P := $ 1 * ($ ((KE c A * a.size : ℕ) : ℤ) *
         (wides c.L c.h (ρ₀ 0) c.N vals * trie c.L c.h c.D (ρ₀ 2) g) *
         $ ((9 + (40 * c.D + 17 * c.L + 40) : ℕ) : ℤ))) ?_ ?_ (Assn.le_mul_gc _)
     · refine TriR.seq_ex hA fun vals1 ⟨h1d, h1lt, h1b⟩ => ?_
       subst h1d
-      have hks : ((limbsOf c.L c.h (vals1 tmp)).take c.D).length = c.D := by simp; omega
+      have hks : ((limbsOf c.L c.h (vals1 tmp)).take c.D).length = c.D := by simp; wr_omega
       have hdig : ∀ k ∈ (limbsOf c.L c.h (vals1 tmp)).take c.D, k < 2 ^ c.h :=
         fun k hk => lt_of_mem_limbsOf (List.mem_of_mem_take hk)
       have hcall := TriR.call (ρ₀ := ρ₀)
@@ -372,14 +372,14 @@ theorem expr_sim {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w' 
         sep_entail
         rw [keyOf_take_limbsOf hDL (lt_of_lt_of_le hxw hwD), hg _ hxw]
         refine exprPost_intro (Function.update vals1 dst (gst.mem (vals1 tmp))) (by simp)
-          (fun i hi => by rw [Function.update_of_ne (by omega)]; exact h1lt i (by omega))
+          (fun i hi => by rw [Function.update_of_ne (by wr_omega)]; exact h1lt i (by wr_omega))
           (fun i hi => ?_) ?_
         · by_cases hid : i = dst
           · subst hid; simp [hgw.2]
           · rw [Function.update_of_ne hid]; exact h1b i hi
         · rw [← wides_put_two htN hdN htd, slot_split hDL (ρ₀ 0 + tmp * c.L) (vals1 tmp)]
           sep_entail
-    · have hKE : 1 + (9 + (40 * c.D + 17 * c.L + 40)) ≤ KE c A := by simp only [KE]; omega
+    · have hKE : 1 + (9 + (40 * c.D + 17 * c.L + 40)) ≤ KE c A := by simp only [KE]; wr_omega
       simp only [Expr.size, Nat.mul_add_one]
       sep_entail
   | bin op a b iha ihb =>
@@ -402,34 +402,34 @@ theorem expr_sim {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w' 
     have hyw : y < 2 ^ w' := Expr.eval_lt hgw.1 hgw.2 hby
     simp only [exprDepth] at hN
     simp only [Expr.regBound] at hR
-    have hdN : dst < c.N := by omega
-    have htN : tmp < c.N := by omega
-    have ht1N : tmp + 1 < c.N := by omega
-    have ht2N : tmp + 2 < c.N := by omega
-    have ht3N : tmp + 3 < c.N := by omega
+    have hdN : dst < c.N := by wr_omega
+    have htN : tmp < c.N := by wr_omega
+    have ht1N : tmp + 1 < c.N := by wr_omega
+    have ht2N : tmp + 2 < c.N := by wr_omega
+    have ht3N : tmp + 3 < c.N := by wr_omega
     obtain ⟨hs1, hs2, hs3⟩ := hslot dst hdN
     obtain ⟨ht1, ht2, ht3⟩ := hslot tmp htN
     obtain ⟨hu1, hu2, hu3⟩ := hslot (tmp + 1) ht1N
     obtain ⟨hv1, hv2, hv3⟩ := hslot (tmp + 2) ht2N
     have e3 : (tmp + 3) * c.L = (tmp + 2) * c.L + c.L := by ring
-    have hA := iha x tmp (tmp + 1) vals hax (by omega) (by omega) (by omega) (by omega) hregs hb
-    have hKE : 1 + 1 + (15 + A) ≤ KE c A := by simp only [KE]; omega
+    have hA := iha x tmp (tmp + 1) vals hax (by wr_omega) (by wr_omega) (by wr_omega) (by wr_omega) hregs hb
+    have hKE : 1 + 1 + (15 + A) ≤ KE c A := by simp only [KE]; wr_omega
     have hhw' : c.h < 2 ^ w := lt_trans (Nat.lt_two_pow_self) hhw
     refine TriR.conseq (P := $ 1 * ($ ((KE c A * a.size : ℕ) : ℤ) *
         (wides c.L c.h (ρ₀ 0) c.N vals * trie c.L c.h c.D (ρ₀ 2) g) *
         $ ((1 + KE c A * b.size + (15 + A) : ℕ) : ℤ))) ?_ ?_ (Assn.le_mul_gc _)
     · refine TriR.seq_ex hA fun vals1 ⟨h1d, h1lt, h1b⟩ => ?_
-      have hB := ihb y (tmp + 1) (tmp + 2) vals1 hby (by omega) (by omega) (by omega) (by omega)
-        (fun i hi => (h1lt i (by omega)).trans (hregs i hi)) h1b
+      have hB := ihb y (tmp + 1) (tmp + 2) vals1 hby (by wr_omega) (by wr_omega) (by wr_omega) (by wr_omega)
+        (fun i hi => (h1lt i (by wr_omega)).trans (hregs i hi)) h1b
       refine TriR.conseq (P := $ 1 * ($ ((KE c A * b.size : ℕ) : ℤ) *
           (wides c.L c.h (ρ₀ 0) c.N vals1 * trie c.L c.h c.D (ρ₀ 2) g) *
           $ ((15 + A : ℕ) : ℤ))) ?_ ?_ (Assn.le_mul_gc _)
       · refine TriR.seq_ex hB fun vals2 ⟨h2d, h2lt, h2b⟩ => ?_
-        have h2t : vals2 tmp = x := (h2lt tmp (by omega)).trans h1d
+        have h2t : vals2 tmp = x := (h2lt tmp (by wr_omega)).trans h1d
         subst h2t h2d
-        have hx' : vals2 tmp < 2 ^ (c.h * c.L) := by omega
-        have hy' : vals2 (tmp + 1) < 2 ^ (c.h * c.L) := by omega
-        have hz' : op.eval (vals2 tmp) (vals2 (tmp + 1)) < 2 ^ (c.h * c.L) := by omega
+        have hx' : vals2 tmp < 2 ^ (c.h * c.L) := by wr_omega
+        have hy' : vals2 (tmp + 1) < 2 ^ (c.h * c.L) := by wr_omega
+        have hz' : op.eval (vals2 tmp) (vals2 (tmp + 1)) < 2 ^ (c.h * c.L) := by wr_omega
         have hcall := TriR.call (ρ₀ := ρ₀)
           (args := [c.slot 0 tmp, c.slot 0 (tmp + 1), c.slot 0 dst, c.slot 0 (tmp + 2),
             .const c.L, .const c.h])
@@ -458,9 +458,9 @@ theorem expr_sim {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w' 
                     (EvalsArgs.cons (EvalsTo.const hhw') EvalsArgs.nil)))))) ?_ ?_
         · refine hcall.conseq ?_ (Assn.le_mul_gc _)
           simp only [argsSize, Cfg.slot, Expr.size]
-          rw [wides_three htN ht1N hdN (by omega) (by omega) (by omega),
-            widesEx_out (i := tmp + 2) ht2N (by simp; omega),
-            widesEx_out (i := tmp + 3) ht3N (by simp; omega)]
+          rw [wides_three htN ht1N hdN (by wr_omega) (by wr_omega) (by wr_omega),
+            widesEx_out (i := tmp + 2) ht2N (by simp; wr_omega),
+            widesEx_out (i := tmp + 3) ht3N (by simp; wr_omega)]
           sep_entail
         · simp only [Spec.withCost, wideOpSpec]
           sep_entail
@@ -469,8 +469,8 @@ theorem expr_sim {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w' 
           sep_entail
           refine exprPost_intro (Function.update (Function.update (Function.update vals2 dst
               (op.eval (vals2 tmp) (vals2 (tmp + 1)))) (tmp + 2) 0) (tmp + 3) 0)
-            (by simp [show dst ≠ tmp + 3 by omega, show dst ≠ tmp + 2 by omega])
-            (fun i hi => by sep_update; rw [h2lt i (by omega)]; exact h1lt i (by omega))
+            (by simp [show dst ≠ tmp + 3 by wr_omega, show dst ≠ tmp + 2 by wr_omega])
+            (fun i hi => by sep_update; rw [h2lt i (by wr_omega)]; exact h1lt i (by wr_omega))
             (fun i hi => ?_) ?_
           · by_cases hi3 : i = tmp + 3
             · subst hi3; simp
@@ -491,10 +491,10 @@ theorem expr_sim {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w' 
                   widesEx c.L c.h (ρ₀ 0) c.N vals2
                     (insert (tmp + 3) (insert (tmp + 2) {tmp, tmp + 1, dst})))) := by
               intro u hu
-              rw [wides_three htN ht1N hdN (by omega) (by omega) (by omega) u,
-                widesEx_out (S := {tmp, tmp + 1, dst}) (i := tmp + 2) ht2N (by simp; omega) u,
+              rw [wides_three htN ht1N hdN (by wr_omega) (by wr_omega) (by wr_omega) u,
+                widesEx_out (S := {tmp, tmp + 1, dst}) (i := tmp + 2) ht2N (by simp; wr_omega) u,
                 widesEx_out (S := insert (tmp + 2) {tmp, tmp + 1, dst}) (i := tmp + 3) ht3N
-                  (by simp; omega) u,
+                  (by simp; wr_omega) u,
                 widesEx_congr (u := u) (vals := vals2) fun i hi => by
                   simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hi
                   exact hu i hi.2.2.1 hi.2.2.2.1 hi.2.2.2.2 hi.2.1 hi.1]

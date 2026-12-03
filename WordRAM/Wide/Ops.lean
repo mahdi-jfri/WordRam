@@ -69,7 +69,7 @@ theorem pow_limbs (h L : ℕ) : (2 ^ h) ^ (limbsOf L h 0).length = 2 ^ (h * L) :
 
 /-- The side goals that the wrappers leave: lengths of `subLimbs`, `addLimbs` and `toLimbs`. -/
 macro "wide_side" : tactic => `(tactic| (simp only [length_limbsOf, length_subLimbs,
-  length_addLimbs, List.length_append, List.length_replicate, length_toLimbs] at * <;> omega))
+  length_addLimbs, List.length_append, List.length_replicate, length_toLimbs] at * <;> wr_omega))
 
 /-! ### Addition -/
 
@@ -84,7 +84,7 @@ theorem addLimbs_eq {L h x y c : ℕ} (hx : x < 2 ^ (h * L)) (hy : y < 2 ^ (h * 
     rcases Nat.eq_zero_or_pos c with h0 | h0
     · exact h0
     · have : 2 ^ (h * L) ≤ c * 2 ^ (h * L) := Nat.le_mul_of_pos_left _ h0
-      omega
+      wr_omega
   subst hc
   exact eq_limbsOf hl (by rw [length_addLimbs, length_limbsOf]) (by simpa [BinOp.eval] using hv)
 
@@ -101,7 +101,7 @@ theorem opAdd_meets {w L h : ℕ} {p : Program} {f add fl : ℕ}
     (hfl : Meets w p fl ((fillSpec w).withCost fun x _ => 14 * x.1.length + 10)) :
     Meets w p f ((wideOpSpec L h .add).withCost fun _ _ => 78 * L + 80) := by
   sep_enter ⟨x, y, z, s₁, s₂⟩ with _ _ hxL hyL hop
-  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
+  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by wr_omega)
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   sep_run
@@ -121,14 +121,14 @@ theorem subLimbs_eq {L h x y c : ℕ} (hx : x < 2 ^ (h * L)) (hy : y < 2 ^ (h * 
   rw [length_subLimbs, length_limbsOf] at hs
   refine ⟨fun h0 => ?_, ?_⟩
   · subst h0
-    exact eq_limbsOf hl (by rw [length_subLimbs, length_limbsOf]) (by omega)
+    exact eq_limbsOf hl (by rw [length_subLimbs, length_limbsOf]) (by wr_omega)
   · rcases Nat.lt_or_ge c 1 with h0 | h0
-    · have : c = 0 := by omega
+    · have : c = 0 := by wr_omega
       subst this
-      simp only [show ¬ x < y by omega, ite_false]
-    · have : c = 1 := by omega
+      simp only [show ¬ x < y by wr_omega, ite_false]
+    · have : c = 1 := by wr_omega
       subst this
-      simp only [show x < y by omega, ite_true]
+      simp only [show x < y by wr_omega, ite_true]
 
 wram_def opSub (sub fl : ℕ) (pa, pb, pc, ps, k, b) {
   c := sub(pa, pb, pc, k, b)
@@ -146,7 +146,7 @@ theorem opSub_meets {w L h : ℕ} {p : Program} {f sub fl : ℕ}
     (hfl : Meets w p fl ((fillSpec w).withCost fun x _ => 14 * x.1.length + 10)) :
     Meets w p f ((wideOpSpec L h .sub).withCost fun _ _ => 102 * L + 100) := by
   sep_enter ⟨x, y, z, s₁, s₂⟩ with hs₁ hs₂ hxL hyL hop
-  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
+  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by wr_omega)
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   sep_run
@@ -159,7 +159,7 @@ theorem opSub_meets {w L h : ℕ} {p : Program} {f sub fl : ℕ}
     simp [BinOp.eval, Nat.sub_eq_zero_of_le hxy.le]
   all_goals first
     | wide_side
-    | exact (subLimbs_eq hxL hyL (by assumption) (by assumption) (by assumption)).1 (by omega)
+    | exact (subLimbs_eq hxL hyL (by assumption) (by assumption) (by assumption)).1 (by wr_omega)
 
 wram_def opLt (sub lw fl : ℕ) (pa, pb, pc, ps, k, b) {
   c := sub(pa, pb, ps, k, b)
@@ -176,7 +176,7 @@ theorem opLt_meets {w L h : ℕ} {p : Program} {f sub lw fl : ℕ}
     (hfl : Meets w p fl ((fillSpec w).withCost fun x _ => 14 * x.1.length + 10)) :
     Meets w p f ((wideOpSpec L h .lt).withCost fun _ _ => 118 * L + 120) := by
   sep_enter ⟨x, y, z, s₁, s₂⟩ with hs₁ hs₂ hxL hyL hop
-  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
+  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by wr_omega)
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   sep_run
@@ -200,7 +200,7 @@ theorem opEq_meets {w L h : ℕ} {p : Program} {f eq lw fl : ℕ}
     (hfl : Meets w p fl ((fillSpec w).withCost fun x _ => 14 * x.1.length + 10)) :
     Meets w p f ((wideOpSpec L h .eq).withCost fun _ _ => 88 * L + 110) := by
   sep_enter ⟨x, y, z, s₁, s₂⟩ with hs₁ hs₂ hxL hyL hop
-  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
+  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by wr_omega)
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   sep_run
@@ -317,7 +317,7 @@ theorem opMul_meets {w L h : ℕ} {p : Program} {f fl mul tr : ℕ}
     (htr : Meets w p tr ((limbsTruncSpec w).withCost fun x _ => 30 * x.2.2.length + 20)) :
     Meets w p f ((wideOpSpec L h .mul).withCost fun _ _ => limbsMulCost L L + 86 * L + 100) := by
   sep_enter ⟨x, y, z, s₁, s₂⟩ with hs₁ hs₂ hxL hyL hop
-  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
+  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by wr_omega)
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   have hml : (mulLimbsAll h (limbsOf L h x) (limbsOf L h y)).length = L + L := by
@@ -354,7 +354,7 @@ theorem opDiv_meets {w L h : ℕ} {T : ℕ → ℕ → ℕ} {p : Program} {f fl 
     (hdm : Meets w p dm ((limbsDivModSpec w).withCost fun x _ => T x.2.1.length x.1)) :
     Meets w p f ((wideOpSpec L h .div).withCost fun _ _ => T L h + 56 * L + 100) := by
   sep_enter ⟨x, y, z, s₁, s₂⟩ with hs₁ hs₂ hxL hyL hop
-  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
+  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by wr_omega)
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   sep_run
@@ -379,7 +379,7 @@ theorem opMod_meets {w L h : ℕ} {T : ℕ → ℕ → ℕ} {p : Program} {f fl 
     (hdm : Meets w p dm ((limbsDivModSpec w).withCost fun x _ => T x.2.1.length x.1)) :
     Meets w p f ((wideOpSpec L h .mod).withCost fun _ _ => T L h + 56 * L + 100) := by
   sep_enter ⟨x, y, z, s₁, s₂⟩ with hs₁ hs₂ hxL hyL hop
-  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
+  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by wr_omega)
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   sep_run
@@ -399,9 +399,9 @@ theorem borrow_fact {h L y v c : ℕ} {ys : List ℕ} (hy : y < 2 ^ (h * L))
   rw [ofDigits_limbsOf hy, length_limbsOf, ← pow_mul, hys] at heq
   have hs := ofDigits_lt_pow hl
   rw [length_subLimbs, length_limbsOf] at hs
-  rcases (by omega : c = 0 ∨ c = 1) with rfl | rfl
-  · simp only [zero_mul, add_zero] at heq; omega
-  · simp only [one_mul] at heq; omega
+  rcases (by wr_omega : c = 0 ∨ c = 1) with rfl | rfl
+  · simp only [zero_mul, add_zero] at heq; wr_omega
+  · simp only [one_mul] at heq; wr_omega
 
 wram_def opShl (lw sub getL shl fl : ℕ) (pa, pb, pc, ps, k, b) {
   m := k * b
@@ -428,7 +428,7 @@ theorem opShl_meets {w L h : ℕ} {p : Program} {f lw sub getL shl fl : ℕ}
     (hfl : Meets w p fl ((fillSpec w).withCost fun x _ => 14 * x.1.length + 10)) :
     Meets w p f ((wideOpSpec L h .shiftLeft).withCost fun _ _ => 203 * L + 200) := by
   sep_enter ⟨x, y, z, s₁, s₂⟩ with hs₁ hs₂ hxL hyL hop
-  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
+  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by wr_omega)
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   have hhL' : h * L < 2 ^ (h * L) := Nat.lt_two_pow_self
@@ -438,21 +438,21 @@ theorem opShl_meets {w L h : ℕ} {p : Program} {f lw sub getL shl fl : ℕ}
   have hb := borrow_fact (v := L * h) hyL
     (by rw [hlv, hs₁, Nat.mod_eq_of_lt (by sep_omega)]) hsl hsv hsc
   rw [← hc] at hb
-  have h2hw : 2 ^ h < 2 ^ w := Nat.pow_lt_pow_right (by norm_num) (by omega)
+  have h2hw : 2 ^ h < 2 ^ w := Nat.pow_lt_pow_right (by norm_num) (by wr_omega)
   sep_run
   all_goals first
     | wide_side
     | exact h2hw
     | (rw [length_limbsOf, ofDigits_limbsOf hxL]; rfl)
-    | (have hy' : L * h ≤ y := by omega
+    | (have hy' : L * h ≤ y := by wr_omega
        have hx0 : x = 0 := by
          by_contra hx0
          have e1 : 2 ^ y ≤ x <<< y := by
-           rw [Nat.shiftLeft_eq]; exact Nat.le_mul_of_pos_left _ (by omega)
+           rw [Nat.shiftLeft_eq]; exact Nat.le_mul_of_pos_left _ (by wr_omega)
          have e2 : 2 ^ (h * L) ≤ 2 ^ y :=
            Nat.pow_le_pow_right (by norm_num) (by sep_omega)
          simp only [BinOp.eval] at hop
-         omega
+         wr_omega
        subst hx0
        simp [BinOp.eval, limbsOf_zero])
 
@@ -481,7 +481,7 @@ theorem opShr_meets {w L h : ℕ} {p : Program} {f lw sub getL shr fl : ℕ}
     (hfl : Meets w p fl ((fillSpec w).withCost fun x _ => 14 * x.1.length + 10)) :
     Meets w p f ((wideOpSpec L h .shiftRight).withCost fun _ _ => 203 * L + 200) := by
   sep_enter ⟨x, y, z, s₁, s₂⟩ with hs₁ hs₂ hxL hyL hop
-  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
+  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by wr_omega)
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   have hhL' : h * L < 2 ^ (h * L) := Nat.lt_two_pow_self
@@ -491,17 +491,17 @@ theorem opShr_meets {w L h : ℕ} {p : Program} {f lw sub getL shr fl : ℕ}
   have hb := borrow_fact (v := L * h) hyL
     (by rw [hlv, hs₁, Nat.mod_eq_of_lt (by sep_omega)]) hsl hsv hsc
   rw [← hc] at hb
-  have h2hw : 2 ^ h < 2 ^ w := Nat.pow_lt_pow_right (by norm_num) (by omega)
+  have h2hw : 2 ^ h < 2 ^ w := Nat.pow_lt_pow_right (by norm_num) (by wr_omega)
   sep_run
   all_goals first
     | wide_side
     | exact h2hw
     | (rw [length_limbsOf, ofDigits_limbsOf hxL]; rfl)
-    | (have hy' : L * h ≤ y := by omega
+    | (have hy' : L * h ≤ y := by wr_omega
        have e2 : 2 ^ (h * L) ≤ 2 ^ y :=
          Nat.pow_le_pow_right (by norm_num) (by sep_omega)
        have hz : x >>> y = 0 := by
-         rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_eq_of_lt (by omega)
+         rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_eq_of_lt (by wr_omega)
        simp [BinOp.eval, hz, limbsOf_zero])
 
 /-! ### The module -/

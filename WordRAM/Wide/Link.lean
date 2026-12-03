@@ -247,7 +247,7 @@ theorem idx_guest (Q : Program) {f : ℕ} (hf : f < Q.procs.length) :
     rw [show (P.guestMod Q).procs[i]'(by simp [guestMod]; exact hi) = (.inr i, fun j =>
       (P.cfg j).proc (Q.procs[i]?.getD .nop)) by simp [guestMod]] at this
     exact this
-  rw [e f hf, e 0 (by omega), Nat.add_zero]
+  rw [e f hf, e 0 (by wr_omega), Nat.add_zero]
 
 theorem guestOk (Q : Program)
     (hQ : ∀ (f : ℕ) (body : Stmt), Q.procs[f]? = some body → body.regBound ≤ P.R ∧
@@ -256,7 +256,7 @@ theorem guestOk (Q : Program)
   intro f body hf
   have hlt : f < Q.procs.length := by
     by_contra hn
-    rw [List.getElem?_eq_none (by omega)] at hf
+    rw [List.getElem?_eq_none (by wr_omega)] at hf
     cases hf
   refine ⟨?_, (hQ f body hf).1, (hQ f body hf).2⟩
   have hpl := link_placed (P.mods_nodup Q) (m := P.guestMod Q)
@@ -325,10 +325,10 @@ theorem stdOk {w : ℕ} (hw : 1 < 2 ^ w) (Q : Program) :
     ?_⟩
   exact limbsDivMod_meets (hd.get (n := "limbsDivMod") (b := fun idx => limbsDivMod
       (idx "limbsIsZero") (idx "limbsShl1") (idx "limbsSub") (idx "copy")) (by simp [limbsDivModMod]))
-    (hisz.withCost_mono fun _ _ => by omega)
-    (hsh1.withCost_mono fun _ _ => by omega)
-    (hsub.withCost_mono fun _ _ => by omega)
-    (hcp.withCost_mono fun _ _ => by omega)
+    (hisz.withCost_mono fun _ _ => by wr_omega)
+    (hsh1.withCost_mono fun _ _ => by wr_omega)
+    (hsub.withCost_mono fun _ _ => by wr_omega)
+    (hcp.withCost_mono fun _ _ => by wr_omega)
 
 /-- The sizes that the procedures of the host need. The bound `L + L < 2 ^ w` that the
 multiplication needs is not here: it follows from the space bound of the main theorem. -/
@@ -345,61 +345,61 @@ theorem ok {w w' : ℕ} {Q : Program} (hs : P.SizeOk w w') (hLL : P.L + P.L < 2 
     (P.cfg (linkIndex (P.mods Q))).Ok w w' (P.prog Q) P.A := by
   have h1 := hs.one_le_h
   have h2 := hs.two_h
-  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
-  have hL1 : 1 ≤ P.L := by have := hs.one_le_D; have := hs.D_le; omega
+  have hw : 1 < 2 ^ w := Nat.one_lt_two_pow (by wr_omega)
+  have hL1 : 1 ≤ P.L := by have := hs.one_le_D; have := hs.D_le; wr_omega
   have hS := P.stdOk hw Q
   have hW := P.placed_ops Q
   have ht := trieMod_meets (w := w) (P.placed_trie Q) hS.copy hS.fill
   have hget := getLimbs_meets (w := w) (h := P.h)
     ((P.placed_entry Q).get (n := "getL") (b := fun _ => getLimbs P.L (2 ^ P.h))
       (by simp [entryProcs, entryProcsMod]))
-  refine ⟨h1, show P.h < w by omega, hs.one_le_D, hs.D_le, hs.w'_le, hs.R_N, hS.copy, hS.fill, ht.1, ht.2,
+  refine ⟨h1, show P.h < w by wr_omega, hs.one_le_D, hs.D_le, hs.w'_le, hs.R_N, hS.copy, hS.fill, ht.1, ht.2,
     ?_, ?_⟩
   · intro op
     cases op
     · exact (opAdd_meets (hW.get (n := "opAdd") (b := fun i => opAdd (i "limbsAdd") (i "fill"))
         (by simp [opsMod])) h1 h2 hS.add hS.fill).withCost_mono fun _ _ => by
-          simp only [A, cfg_L]; omega
+          simp only [A, cfg_L]; wr_omega
     · exact (opSub_meets (hW.get (n := "opSub") (b := fun i => opSub (i "limbsSub") (i "fill"))
         (by simp [opsMod])) h1 h2 hS.sub hS.fill).withCost_mono fun _ _ => by
-          simp only [A, cfg_L]; omega
+          simp only [A, cfg_L]; wr_omega
     · exact (opMul_meets (hW.get (n := "opMul")
         (b := fun i => opMul (i "fill") (i "limbsMul") (i "limbsTrunc"))
         (by simp [opsMod])) h1 h2 hLL hS.fill hS.mul hS.trunc).withCost_mono fun _ _ => by
-          simp only [A]; omega
+          simp only [A]; wr_omega
     · exact (opDiv_meets (hW.get (n := "opDiv") (b := fun i => opDiv (i "fill") (i "limbsDivMod"))
         (by simp [opsMod])) h1 h2 hs.hL hS.fill hS.dm).withCost_mono fun _ _ => by
-          simp only [A]; omega
+          simp only [A]; wr_omega
     · exact (opMod_meets (hW.get (n := "opMod") (b := fun i => opMod (i "fill") (i "limbsDivMod"))
         (by simp [opsMod])) h1 h2 hs.hL hS.fill hS.dm).withCost_mono fun _ _ => by
-          simp only [A]; omega
+          simp only [A]; wr_omega
     · exact (opLt_meets (hW.get (n := "opLt")
         (b := fun i => opLt (i "limbsSub") (i "limbsOfWord") (i "fill"))
         (by simp [opsMod])) h1 h2 hS.sub hS.ofWord hS.fill).withCost_mono fun _ _ => by
-          simp only [A, cfg_L]; omega
+          simp only [A, cfg_L]; wr_omega
     · exact (opEq_meets (hW.get (n := "opEq")
         (b := fun i => opEq (i "limbsEq") (i "limbsOfWord") (i "fill"))
         (by simp [opsMod])) h1 h2 hS.eq hS.ofWord hS.fill).withCost_mono fun _ _ => by
-          simp only [A, cfg_L]; omega
+          simp only [A, cfg_L]; wr_omega
     · exact (opAnd_meets (hW.get (n := "opAnd") (b := fun i => opAnd (i "limbsAnd") (i "fill"))
         (by simp [opsMod])) hw hS.and hS.fill).withCost_mono fun _ _ => by
-          simp only [A, cfg_L]; omega
+          simp only [A, cfg_L]; wr_omega
     · exact (opOr_meets (hW.get (n := "opOr") (b := fun i => opOr (i "limbsOr") (i "fill"))
         (by simp [opsMod])) hw hS.or hS.fill).withCost_mono fun _ _ => by
-          simp only [A, cfg_L]; omega
+          simp only [A, cfg_L]; wr_omega
     · exact (opXor_meets (hW.get (n := "opXor") (b := fun i => opXor (i "limbsXor") (i "fill"))
         (by simp [opsMod])) hw hS.xor hS.fill).withCost_mono fun _ _ => by
-          simp only [A, cfg_L]; omega
+          simp only [A, cfg_L]; wr_omega
     · exact (opShl_meets (hW.get (n := "opShl") (b := fun i => opShl (i "limbsOfWord")
         (i "limbsSub") (i "getL") (i "limbsShl") (i "fill"))
         (by simp [opsMod])) h1 h2 hs.hL hL1 hS.ofWord hS.sub hget hS.shl hS.fill).withCost_mono
-        fun _ _ => by simp only [A]; omega
+        fun _ _ => by simp only [A]; wr_omega
     · exact (opShr_meets (hW.get (n := "opShr") (b := fun i => opShr (i "limbsOfWord")
         (i "limbsSub") (i "getL") (i "limbsShr") (i "fill"))
         (by simp [opsMod])) h1 h2 hs.hL hL1 hS.ofWord hS.sub hget hS.shr hS.fill).withCost_mono
-        fun _ _ => by simp only [A]; omega
+        fun _ _ => by simp only [A]; wr_omega
   · exact (opTest_meets (hW.get (n := "opTest") (b := fun i => opTest (i "limbsIsZero"))
-      (by simp [opsMod])) hw hS.isz).withCost_mono fun _ _ => by simp only [A, cfg_L]; omega
+      (by simp [opsMod])) hw hS.isz).withCost_mono fun _ _ => by simp only [A, cfg_L]; wr_omega
 
 /-! ### The host procedures keep the position -/
 

@@ -26,11 +26,11 @@ theorem wideBit_injective {w w' h D : ℕ} (hh : 1 ≤ h) (hhw : h ≤ w) (hw' :
   -- the low part `s i = j * w + t` is below `D * w`
   have hs : ∀ i, (i % w') / h * w + (i % w') % h < D * w := by
     intro i
-    have hr : i % w' < h * D := lt_of_lt_of_le (Nat.mod_lt _ (by omega)) hD
+    have hr : i % w' < h * D := lt_of_lt_of_le (Nat.mod_lt _ (by wr_omega)) hD
     have hj : (i % w') / h < D := by
-      rw [Nat.div_lt_iff_lt_mul (by omega)]; rw [mul_comm]; exact hr
-    have ht : (i % w') % h < w := lt_of_lt_of_le (Nat.mod_lt _ (by omega)) hhw
-    calc (i % w') / h * w + (i % w') % h < (i % w') / h * w + w := by omega
+      rw [Nat.div_lt_iff_lt_mul (by wr_omega)]; rw [mul_comm]; exact hr
+    have ht : (i % w') % h < w := lt_of_lt_of_le (Nat.mod_lt _ (by wr_omega)) hhw
+    calc (i % w') / h * w + (i % w') % h < (i % w') / h * w + w := by wr_omega
       _ = ((i % w') / h + 1) * w := by ring
       _ ≤ D * w := Nat.mul_le_mul_right _ hj
   have hDw : 0 < D * w := lt_of_le_of_lt (Nat.zero_le _) (hs 0)
@@ -43,16 +43,16 @@ theorem wideBit_injective {w w' h D : ℕ} (hh : 1 ≤ h) (hhw : h ≤ w) (hw' :
     rwa [mul_comm (i / w'), mul_comm (i' / w'), Nat.mul_add_div hDw, Nat.mul_add_div hDw,
       Nat.div_eq_of_lt (hs i), Nat.div_eq_of_lt (hs i'), add_zero, add_zero] at this
   have hlow : (i % w') / h * w + (i % w') % h = (i' % w') / h * w + (i' % w') % h := by
-    rw [hq] at he; omega
-  have hw0 : 0 < w := by omega
+    rw [hq] at he; wr_omega
+  have hw0 : 0 < w := by wr_omega
   have ht : (i % w') % h = (i' % w') % h := by
     have := congrArg (· % w) hlow
     rwa [mul_comm, Nat.mul_add_mod, mul_comm, Nat.mul_add_mod,
-      Nat.mod_eq_of_lt (lt_of_lt_of_le (Nat.mod_lt _ (by omega)) hhw),
-      Nat.mod_eq_of_lt (lt_of_lt_of_le (Nat.mod_lt _ (by omega)) hhw)] at this
+      Nat.mod_eq_of_lt (lt_of_lt_of_le (Nat.mod_lt _ (by wr_omega)) hhw),
+      Nat.mod_eq_of_lt (lt_of_lt_of_le (Nat.mod_lt _ (by wr_omega)) hhw)] at this
   have hj : (i % w') / h = (i' % w') / h := by
     rw [ht] at hlow
-    exact Nat.eq_of_mul_eq_mul_right hw0 (by omega)
+    exact Nat.eq_of_mul_eq_mul_right hw0 (by wr_omega)
   have hr : i % w' = i' % w' := by
     rw [← Nat.div_add_mod (i % w') h, ← Nat.div_add_mod (i' % w') h, hj, ht]
   rw [← Nat.div_add_mod i w', ← Nat.div_add_mod i' w', hq, hr]
@@ -93,8 +93,8 @@ theorem wide_prob (P : Par) {w w' : ℕ} {Q : Program}
     (hδ : coins {ω | ¬ ∃ y k', RunsTo w' Q x ω y k' ∧ Good y ∧ k' ≤ k} ≤ δ) :
     coins {ω | ¬ ∃ y cost, RunsTo w (P.prog Q) (encode P.L P.h x) ω (encode P.L P.h y) cost ∧
       Good y ∧ cost ≤ P.cost x.length y.length k} ≤ δ := by
-  have hw' : 1 ≤ w' := by have := hW.w'_eq; have := hW.one_le_top; omega
-  refine coins_not_le_of_wideBits (w := w) hs.one_le_h (by have := hs.two_h; omega) hw' hs.w'_le
+  have hw' : 1 ≤ w' := by have := hW.w'_eq; have := hW.one_le_top; wr_omega
+  refine coins_not_le_of_wideBits (w := w) hs.one_le_h (by have := hs.two_h; wr_omega) hw' hs.w'_le
     (fun ω ⟨y, k', hrun, hgood, hk⟩ => ?_) hδ
   obtain ⟨cost, hR, hc⟩ := wide_main P hs hW hQ hrun hx
     (lt_of_le_of_lt (P.need_mono _ _ hk) (hsp y hgood))

@@ -60,20 +60,20 @@ theorem Runs.pos_dvd {w : ℕ} {p : Program} {ω : ℕ → Bool} :
     exact Nat.dvd_add hd (dvd_refl w)
   | seq s t =>
     rcases runs_seq_iff.mp hrun with ⟨v, c₁, h₁, -, rfl⟩ | ⟨st₁, c₁, c₂, h₁, h₂, rfl⟩
-    · exact ih c₁ (by omega) h₁ hd
-    · exact ih c₂ (by omega) h₂ (ih c₁ (by omega) h₁ hd)
+    · exact ih c₁ (by wr_omega) h₁ hd
+    · exact ih c₂ (by wr_omega) h₂ (ih c₁ (by wr_omega) h₁ hd)
   | cond e s t =>
     obtain ⟨v, c₁, -, h₁, rfl⟩ := runs_cond_iff.mp hrun
-    exact ih c₁ (by omega) h₁ hd
+    exact ih c₁ (by wr_omega) h₁ hd
   | loop e b =>
     rcases runs_loop_iff.mp hrun with ⟨-, -, rfl, -⟩ | ⟨v, u, c₁, -, -, h₁, -, rfl⟩ |
       ⟨v, st₁, c₁, c₂, -, -, h₁, h₂, rfl⟩
     · exact hd
-    · exact ih c₁ (by omega) h₁ hd
-    · exact ih c₂ (by omega) h₂ (ih c₁ (by omega) h₁ hd)
+    · exact ih c₁ (by wr_omega) h₁ hd
+    · exact ih c₂ (by wr_omega) h₂ (ih c₁ (by wr_omega) h₁ hd)
   | call r f args =>
     obtain ⟨vs, body, o₁, st₁, c₁, -, -, h₁, -, rfl, rfl⟩ := runs_call_iff.mp hrun
-    have := ih c₁ (by omega) h₁ hd
+    have := ih c₁ (by wr_omega) h₁ hd
     exact this
 
 /-- A loop costs at least its test. -/
@@ -83,8 +83,8 @@ theorem Runs.loop_cost {w : ℕ} {p : Program} {ω : ℕ → Bool} {e : Expr} {b
   rcases runs_loop_iff.mp h with ⟨he, -, -, rfl⟩ | ⟨v, u, c₁, he, -, -, -, rfl⟩ |
     ⟨v, st₁, c₁, c₂, he, -, -, -, rfl⟩
   · exact ⟨le_rfl, 0, he⟩
-  · exact ⟨by omega, v, he⟩
-  · exact ⟨by omega, v, he⟩
+  · exact ⟨by wr_omega, v, he⟩
+  · exact ⟨by wr_omega, v, he⟩
 
 /-! ### Helpers on the pre and the post -/
 
@@ -153,22 +153,22 @@ theorem sim_seq {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k 
   intro s t gst o gst' hrun hgw hd hR hN F rt hp m hF hrt hhp hm hSm
   simp only [Stmt.regBound] at hR
   simp only [stmtDepth] at hN
-  have hK : 1 ≤ KS c A := by simp only [KS]; omega
+  have hK : 1 ≤ KS c A := by simp only [KS]; wr_omega
   rcases runs_seq_iff.mp hrun with ⟨v, c₁, h₁, rfl, rfl⟩ | ⟨st₁, c₁, c₂, h₁, h₂, rfl⟩
   · -- the first part returns
-    have hs := ih c₁ (by omega) s gst _ gst' h₁ hgw hd (by omega) (by omega) F rt hp m hF hrt hhp
-      hm (le_trans (Nat.mul_le_mul_left _ (by omega)) hSm)
+    have hs := ih c₁ (by wr_omega) s gst _ gst' h₁ hgw hd (by wr_omega) (by wr_omega) F rt hp m hF hrt hhp
+      hm (le_trans (Nat.mul_le_mul_left _ (by wr_omega)) hSm)
     refine (TriPos.seq hs (TriPos.mono_pre (TriPos.pure_pre (φ := False) (P := fun _ _ => 1)
       fun h => h.elim) fun n ρ => simPost_ret_normal) fun u n ρ => ?_).conseq (fun n ρ => ?_)
       fun o n ρ => Assn.le_mul_gc _
-    · exact (simPost_mono le_rfl (Nat.add_le_add_left (Nat.mul_le_mul_left _ (by omega)) _)
+    · exact (simPost_mono le_rfl (Nat.add_le_add_left (Nat.mul_le_mul_left _ (by wr_omega)) _)
         rfl).trans (Assn.le_mul_gc _)
-    · refine le_trans (simPre_le (b := 1 + KS c A * c₁) (by rw [Nat.mul_add_one]; omega) n ρ) ?_
+    · refine le_trans (simPre_le (b := 1 + KS c A * c₁) (by rw [Nat.mul_add_one]; wr_omega) n ρ) ?_
       rw [simPre_one]
   · -- both parts run
     have hsp : Sp c * (c₁ + c₂ + 1) = Sp c * c₁ + Sp c * c₂ + Sp c := by ring
-    have hk1 : Sp c * c₁ ≤ m := by omega
-    have hs := ih c₁ (by omega) s gst .normal st₁ h₁ hgw hd (by omega) (by omega) F rt hp m hF hrt
+    have hk1 : Sp c * c₁ ≤ m := by wr_omega
+    have hs := ih c₁ (by wr_omega) s gst .normal st₁ h₁ hgw hd (by wr_omega) (by wr_omega) F rt hp m hF hrt
       hhp hm hk1
     have hgw1 := (Runs.wordsOk h₁ hgw).1
     have hd1 := Runs.pos_dvd h₁ hd
@@ -176,14 +176,14 @@ theorem sim_seq {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k 
       fun o n ρ => Assn.le_mul_gc _
     · refine (TriPos.exists_pre fun hp' => TriPos.pure_pre (φ := hp ≤ hp' ∧ hp' ≤ hp + Sp c * c₁)
         fun ⟨g1, g2⟩ => ?_).mono_pre fun n ρ => simPost_normal_le
-      exact (ih c₂ (by omega) t st₁ o gst' h₂ hgw1 hd1 (by omega) (by omega) F rt hp'
-        (hp + m - hp') hF hrt (by omega) (by omega) (by omega)).mono_post fun o' n ρ =>
-          simPost_mono g1 (by omega) (by omega)
+      exact (ih c₂ (by wr_omega) t st₁ o gst' h₂ hgw1 hd1 (by wr_omega) (by wr_omega) F rt hp'
+        (hp + m - hp') hF hrt (by wr_omega) (by wr_omega) (by wr_omega)).mono_post fun o' n ρ =>
+          simPost_mono g1 (by wr_omega) (by wr_omega)
     · intro u n ρ
       simp only [simPost, simPostR, outRel]
       sep_entail
     · refine le_trans (simPre_le (b := 1 + KS c A * c₁ + KS c A * c₂) (by
-        rw [Nat.mul_add_one, Nat.mul_add]; omega) n ρ) ?_
+        rw [Nat.mul_add_one, Nat.mul_add]; wr_omega) n ρ) ?_
       rw [simPre_credits, simPre_one, mul_assoc ($ 1)]
 
 /-! ### Conditional -/
@@ -202,8 +202,8 @@ theorem sim_cond {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
   simp only [Stmt.regBound] at hR
   simp only [stmtDepth] at hN
   obtain ⟨v, c₁, he, hbr, rfl⟩ := runs_cond_iff.mp hrun
-  have hS1 : Sp c * c₁ ≤ Sp c * (e.size + c₁ + 1) := Nat.mul_le_mul_left _ (by omega)
-  have hT := test_pos (ω := ω) hc hk hgw he (by omega) (by omega) hF (rt := rt) (hp := hp) (m := m)
+  have hS1 : Sp c * c₁ ≤ Sp c * (e.size + c₁ + 1) := Nat.mul_le_mul_left _ (by wr_omega)
+  have hT := test_pos (ω := ω) hc hk hgw he (by wr_omega) (by wr_omega) hF (rt := rt) (hp := hp) (m := m)
     (n₀ := hostPos c w w' gst.pos) (φ := fun _ => True) (KS c A * c₁ + 2)
   -- the pre of a branch
   have hbranch : ∀ ρ₀ : Regs, ρ₀ 0 = F → ρ₀ 1 = hp → ρ₀ 2 = rt → ∀ n ρ,
@@ -224,20 +224,20 @@ theorem sim_cond {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
       fun n ρ => le_of_eq ?_
     · have hv' : v ≠ 0 := fun h => hv (h3.mpr h)
       rw [ite_eq_right hv'] at hbr
-      exact ((ih c₁ (by omega) s gst o gst' hbr hgw hd (by omega) (by omega) F rt hp m hF hrt hhp
-        hm (hS1.trans hSm)).mono_post fun o n ρ => simPost_mono le_rfl (by omega) rfl).mono_pre
+      exact ((ih c₁ (by wr_omega) s gst o gst' hbr hgw hd (by wr_omega) (by wr_omega) F rt hp m hF hrt hhp
+        hm (hS1.trans hSm)).mono_post fun o n ρ => simPost_mono le_rfl (by wr_omega) rfl).mono_pre
         (hbranch ρ₀ h0 h1 h2)
     · have hv' : v = 0 := h3.mp hv
       rw [ite_eq_left hv'] at hbr
-      exact ((ih c₁ (by omega) t gst o gst' hbr hgw hd (by omega) (by omega) F rt hp m hF hrt hhp
-        hm (hS1.trans hSm)).mono_post fun o n ρ => simPost_mono le_rfl (by omega) rfl).mono_pre
+      exact ((ih c₁ (by wr_omega) t gst o gst' hbr hgw hd (by wr_omega) (by wr_omega) F rt hp m hF hrt hhp
+        hm (hS1.trans hSm)).mono_post fun o n ρ => simPost_mono le_rfl (by wr_omega) rfl).mono_pre
         (hbranch ρ₀ h0 h1 h2)
     · simp only [stdPre]; rw [Assn.pure_and]; ac_rfl
   · have h1 := Nat.mul_le_mul_right e.size (KE_le_KS c A)
-    have h2 : A + 11 ≤ KS c A := by simp only [KS, KE]; omega
+    have h2 : A + 11 ≤ KS c A := by simp only [KS, KE]; wr_omega
     refine le_trans (simPre_le (b := 1 + (KE c A * e.size + A + 8 + (KS c A * c₁ + 2))) (by
       rw [show KS c A * (e.size + c₁ + 1) = KS c A * e.size + KS c A * c₁ + KS c A by ring]
-      omega) n ρ) ?_
+      wr_omega) n ρ) ?_
     rw [simPre_one]
     exact le_rfl
 
@@ -252,7 +252,7 @@ structure LoopSt where
 
 theorem credits_neg_eq {e : Expr} {X : ℕ} (h : e.size + 1 ≤ X) :
     ($ (-(e.size + 1 : ℤ)) * $ (X : ℤ) : Assn) = $ ((X - (e.size + 1) : ℕ) : ℤ) := by
-  rw [Assn.credits_mul_credits]; congr 1; omega
+  rw [Assn.credits_mul_credits]; congr 1; wr_omega
 
 theorem credits_neg_le_gc {e : Expr} {X : ℕ} (h : e.size + 1 ≤ X) (Y : Assn) :
     ($ (-(e.size + 1 : ℤ)) * ($ (X : ℤ) * Y) : Assn) ≤ Y * Assn.gc := by
@@ -273,12 +273,12 @@ theorem sim_loop {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
   intro e b gst o gst' hrun hgw hd hR hN F rt hp m hF hrt hhp hm hSm
   simp only [Stmt.regBound] at hR
   simp only [stmtDepth] at hN
-  set T : ℕ := KE c A * e.size + A + 8 with hT
+  wr_set T : ℕ := KE c A * e.size + A + 8 with hT
   have hKT : ∀ j, e.size + 1 ≤ j → T + 4 ≤ KS c A * j := fun j hj => by
     have h1 := Nat.mul_le_mul_right e.size (KE_le_KS c A)
-    have h2 : A + 12 ≤ KS c A := by simp only [KS, KE]; omega
+    have h2 : A + 12 ≤ KS c A := by simp only [KS, KE]; wr_omega
     have : KS c A * (e.size + 1) ≤ KS c A * j := Nat.mul_le_mul_left _ hj
-    rw [Nat.mul_add_one] at this; omega
+    rw [Nat.mul_add_one] at this; wr_omega
   -- the states of the loop, and the invariant
   let α := {a : LoopSt // Runs w' Q (wideBits w w' c.h c.D ω) (.loop e b) a.g o gst' a.k ∧
     WordsOk w' a.g ∧ w' ∣ a.g.pos ∧ a.k ≤ k ∧ hp ≤ a.hp ∧ a.hp + Sp c * a.k ≤ hp + Sp c * k}
@@ -306,63 +306,63 @@ theorem sim_loop {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
         ⟨v', st₁, c₁, c₂, he', hv', -⟩
       · have hb : hpa ≤ hp + Sp c * k := le_trans (Nat.le_add_right _ _) hspa
         simp only [simPost, simPostR]
-        refine le_trans (credits_neg_le_gc (by simp only [Expr.size]; omega) _)
+        refine le_trans (credits_neg_le_gc (by simp only [Expr.size]; wr_omega) _)
           (Assn.mul_le_mul_of_le (Assn.le_pure_mul hn (Assn.le_iSup_of hpa (Assn.le_pure_mul
             ⟨hhpa, hb, h0, h2, h1⟩ le_rfl))) le_rfl)
       · rw [he₀] at he'; cases he'; exact absurd rfl hv'
       · rw [he₀] at he'; cases he'; exact absurd rfl hv'
     · -- the test is not zero: run the body, then the test
       have hsize : (Expr.reg 3).size + 1 = 2 := by simp only [Expr.size]
-      have hm' : hpa ≤ hp + m := by omega
+      have hm' : hpa ≤ hp + m := by wr_omega
       refine (TriPos.pure_pre (φ := ρ 0 = F ∧ ρ 1 = hpa ∧ ρ 2 = rt ∧ n = hostPos c w w' ga.pos ∧
         ∃ v, Expr.eval w' ga e = some v ∧ (ρ 3 = 0 ↔ v = 0))
         (P := simPre c w w' ga F rt hpa (hp + m - hpa) ((KS c A * ka - (T + 1) - 2 : ℕ) : ℤ))
         fun ⟨h0, h1, h2, hn, v₀, he₀, h3⟩ => ?_).mono_pre fun n' ρ' => ?_
       · have hv₀ : v₀ ≠ 0 := fun h => hv (h3.mpr h)
-        have hhpa0 : hpa ≠ 0 := by omega
+        have hhpa0 : hpa ≠ 0 := by wr_omega
         rcases runs_loop_iff.mp harun with ⟨he', -⟩ | ⟨v', u, c₁, he', hv', h₁, rfl, hk1⟩ |
           ⟨v', st₁, c₁, c₂, he', hv', h₁, h₂, hk1⟩
         · rw [he₀] at he'; cases he'; exact absurd rfl hv₀
         · -- the body returns
-          have hS1 : Sp c * c₁ ≤ Sp c * ka := Nat.mul_le_mul_left _ (by omega)
-          have hs := ih c₁ (by omega) b ga _ gst' h₁ hagw had (by omega) (by omega) F rt hpa
-            (hp + m - hpa) hF hrt hhpa0 (by omega) (by omega)
+          have hS1 : Sp c * c₁ ≤ Sp c * ka := Nat.mul_le_mul_left _ (by wr_omega)
+          have hs := ih c₁ (by wr_omega) b ga _ gst' h₁ hagw had (by wr_omega) (by wr_omega) F rt hpa
+            (hp + m - hpa) hF hrt hhpa0 (by wr_omega) (by wr_omega)
           refine (TriPos.seq hs (TriPos.mono_pre (TriPos.pure_pre (φ := False)
             (P := fun _ _ => 1) fun h => h.elim) fun n ρ => simPost_ret_normal)
             fun u' n ρ => ?_).conseq (fun n ρ => ?_) fun o n ρ => Assn.le_mul_gc _
-          · exact (simPost_mono hhpa (by omega) (by omega)).trans (Assn.le_mul_gc _)
+          · exact (simPost_mono hhpa (by wr_omega) (by wr_omega)).trans (Assn.le_mul_gc _)
           · have : KS c A * ka = KS c A * (e.size + 1) + KS c A * c₁ := by rw [hk1]; ring
             have := hKT (e.size + 1) le_rfl
-            refine le_trans (simPre_le (b := 1 + KS c A * c₁) (by omega) n ρ) ?_
+            refine le_trans (simPre_le (b := 1 + KS c A * c₁) (by wr_omega) n ρ) ?_
             rw [simPre_one]
         · -- the body ends normally, then the test runs again
           obtain ⟨hk2, v₁, he₁⟩ := Runs.loop_cost h₂
           have hS1 : Sp c * c₁ + Sp c * c₂ ≤ Sp c * ka := by
             rw [hk1, show Sp c * (e.size + c₁ + c₂ + 1) = Sp c * c₁ + Sp c * c₂ + Sp c * (e.size + 1)
               by ring]
-            omega
-          have hs := ih c₁ (by omega) b ga _ st₁ h₁ hagw had (by omega) (by omega) F rt hpa
-            (hp + m - hpa) hF hrt hhpa0 (by omega) (by omega)
+            wr_omega
+          have hs := ih c₁ (by wr_omega) b ga _ st₁ h₁ hagw had (by wr_omega) (by wr_omega) F rt hpa
+            (hp + m - hpa) hF hrt hhpa0 (by wr_omega) (by wr_omega)
           have hgw1 := (Runs.wordsOk h₁ hagw).1
           have hd1 := Runs.pos_dvd h₁ had
           have hY := hKT c₂ hk2
-          set Y := KS c A * c₂ - (T + 1) with hYdef
+          wr_set Y := KS c A * c₂ - (T + 1) with hYdef
           refine (TriPos.seq (hs.frame ($ ((T + Y : ℕ) : ℤ))) ?_ ?_).conseq (fun n ρ => ?_)
             fun o n ρ => Assn.le_mul_gc _
           · refine (TriPos.exists_pre fun hp' => TriPos.pure_pre
               (φ := hpa ≤ hp' ∧ hp' ≤ hpa + Sp c * c₁) fun ⟨g1, g2⟩ => ?_).mono_pre
               fun n ρ => simPost_normal_le
-            rw [show hpa + (hp + m - hpa) - hp' = hp + m - hp' by omega]
-            refine ((test_pos (ω := ω) hc hk hgw1 he₁ (by omega) (by omega) hF (rt := rt)
+            rw [show hpa + (hp + m - hpa) - hp' = hp + m - hp' by wr_omega]
+            refine ((test_pos (ω := ω) hc hk hgw1 he₁ (by wr_omega) (by wr_omega) hF (rt := rt)
               (hp := hp') (m := hp + m - hp') (n₀ := hostPos c w w' st₁.pos)
               (φ := fun _ => True) Y).mono_pre fun n ρ => le_rfl).mono_post fun o n ρ => ?_
             cases o with
             | normal =>
               simp only [outPos]
               refine Assn.pure_mul_le.mpr fun _ => ?_
-              refine Assn.le_iSup_of ⟨⟨st₁, c₂, hp'⟩, h₂, hgw1, hd1, show c₂ ≤ k by omega,
-                show hp ≤ hp' by omega, show hp' + Sp c * c₂ ≤ hp + Sp c * k by omega⟩ ?_
-              refine Assn.le_pure_mul (show c₂ < ka by omega) ?_
+              refine Assn.le_iSup_of ⟨⟨st₁, c₂, hp'⟩, h₂, hgw1, hd1, show c₂ ≤ k by wr_omega,
+                show hp ≤ hp' by wr_omega, show hp' + Sp c * c₂ ≤ hp + Sp c * k by wr_omega⟩ ?_
+              refine Assn.le_pure_mul (show c₂ < ka by wr_omega) ?_
               simp only [I, mul_assoc]
               exact Assn.pure_mul_le.mpr fun hh => Assn.le_pure_mul
                 (φ := ρ 0 = F ∧ ρ 1 = hp' ∧ ρ 2 = rt ∧ n = hostPos c w w' st₁.pos ∧
@@ -375,7 +375,7 @@ theorem sim_loop {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
           · have : KS c A * ka = KS c A * (e.size + 1) + KS c A * c₁ + KS c A * c₂ := by
               rw [hk1]; ring
             have := hKT (e.size + 1) le_rfl
-            refine le_trans (simPre_le (b := 1 + KS c A * c₁ + (T + Y)) (by omega) n ρ) ?_
+            refine le_trans (simPre_le (b := 1 + KS c A * c₁ + (T + Y)) (by wr_omega) n ρ) ?_
             rw [simPre_credits, simPre_one, mul_assoc ($ 1)]
       · rw [mul_assoc]
         refine Assn.pure_mul_le.mpr fun ⟨hρ, hn'⟩ => ?_
@@ -383,11 +383,11 @@ theorem sim_loop {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
         simp only [I, simPre, mul_assoc]
         refine le_trans (le_of_eq (mul_left_comm _ _ _)) ?_
         refine Assn.pure_mul_le.mpr fun hh => Assn.le_pure_mul hh ?_
-        rw [← mul_assoc, credits_neg_eq (by omega), hsize]
+        rw [← mul_assoc, credits_neg_eq (by wr_omega), hsize]
         exact Assn.le_pure_mul ⟨hh.1, hh.2.1, hh.2.2.1, hh.2.2.2.1⟩ le_rfl
   obtain ⟨-, v, he⟩ := Runs.loop_cost hrun
   have hk0 := hKT k (Runs.loop_cost hrun).1
-  have hTst := test_pos (ω := ω) hc hk hgw he (by omega) (by omega) hF (rt := rt) (hp := hp)
+  have hTst := test_pos (ω := ω) hc hk hgw he (by wr_omega) (by wr_omega) hF (rt := rt) (hp := hp)
     (m := m) (n₀ := hostPos c w w' gst.pos) (φ := fun _ => True) (KS c A * k - (T + 1))
   refine (TriPos.seq_normal hTst (hloop.mono_pre fun n ρ => ?_)).conseq (fun n ρ => ?_)
     fun o n ρ => Assn.le_mul_gc _
@@ -398,7 +398,7 @@ theorem sim_loop {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
         ∃ v, Expr.eval w' gst e = some v ∧ (ρ 3 = 0 ↔ v = 0))
       ⟨hh.1, hh.2.1, hh.2.2.1, hh.2.2.2.1, v, he, hh.2.2.2.2⟩ le_rfl
   · refine le_trans (simPre_le (b := 1 + (KE c A * e.size + A + 8 + (KS c A * k - (T + 1))))
-      (by omega) n ρ) ?_
+      (by wr_omega) n ρ) ?_
     rw [simPre_one]
     exact le_rfl
 

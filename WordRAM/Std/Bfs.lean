@@ -101,20 +101,20 @@ theorem Good.relax {n du : ℕ} {D Qs : List ℕ} (hg : Good n D Qs) (hdu : du �
     · intro x hx
       rcases List.mem_append.1 hx with hx | hx
       · exact hg.lt x hx
-      · simp only [List.mem_singleton] at hx; omega
+      · simp only [List.mem_singleton] at hx; wr_omega
     · intro x hx
       by_cases hxv : x = v
       · subst hxv
         rw [getD_set_self hvD]
-        simp only [List.mem_append, List.mem_singleton, or_true, true_iff]; omega
+        simp only [List.mem_append, List.mem_singleton, or_true, true_iff]; wr_omega
       · rw [getD_set_ne hxv, List.mem_append, List.mem_singleton, hg.mem_iff x hx]; simp [hxv]
     · intro x hx
       simp only [List.length_append, List.length_singleton]
       by_cases hxv : x = v
-      · subst hxv; rw [getD_set_self hvD]; omega
+      · subst hxv; rw [getD_set_self hvD]; wr_omega
       · rw [getD_set_ne hxv]
         rcases List.mem_append.1 hx with hx | hx
-        · have := hg.val_lt x hx; omega
+        · have := hg.val_lt x hx; wr_omega
         · simp at hx; contradiction
   · exact hg
 
@@ -137,7 +137,7 @@ theorem scan_spec {n du : ℕ} {G : List ℕ} (hG : ∀ v ∈ G, v < n) :
     have hvs : ∀ y ∈ vs, y < n := fun y hy => hG y (by simp [hy])
     have hg1 := hg.relax hdu hv
     have hdu1 : du ≤ (WordRAM.Std.relax n du (D, Qs) v).2.length := by
-      unfold WordRAM.Std.relax; split_ifs <;> simp <;> omega
+      unfold WordRAM.Std.relax; split_ifs <;> simp <;> wr_omega
     obtain ⟨hg2, ⟨new, hnew, hnewG, hnewD, hold⟩, hall⟩ := ih hvs hg1 hdu1
     have hsc : scan n du (D, Qs) (v :: vs) = scan n du (WordRAM.Std.relax n du (D, Qs) v) vs := rfl
     rw [hsc]
@@ -198,11 +198,11 @@ theorem bfsInv_init {n s : ℕ} (G : ℕ → List ℕ) (hs : s < n) :
   · intro v hv
     simp only [List.mem_singleton, bfsInitD, List.getD_eq_getElem?_getD, List.getElem?_map,
       List.getElem?_range hv, Option.map_some, Option.getD_some]
-    split_ifs with h <;> omega
+    split_ifs with h <;> wr_omega
   · intro x hx; simp only [List.mem_singleton] at hx; subst hx; rw [hsD]; simp
   · intro v hv; simp only [List.mem_singleton] at hv; subst hv; rw [hsD]; exact Path.refl
   · intro x hx v hv
-    simp only [List.drop_zero, List.mem_singleton] at hx hv; subst hx; subst hv; omega
+    simp only [List.drop_zero, List.mem_singleton] at hx hv; subst hx; subst hv; wr_omega
 
 /-- **One vertex done.** Scanning the neighbours of the next vertex keeps the invariant. -/
 theorem BfsInv.step {n : ℕ} {G : ℕ → List ℕ} {s hd : ℕ} {Qs D : List ℕ}
@@ -235,7 +235,7 @@ theorem BfsInv.step {n : ℕ} {G : ℕ → List ℕ} {s hd : ℕ} {Qs D : List �
     · rw [hkeep v hv]; exact hsp v hv
     · rw [hnewD v hv]
   refine ⟨hg', List.mem_append_left _ hi.src, by rw [hkeep s hi.src, hi.src_val],
-    by simp; omega, ?_, ?_, ?_, ?_⟩
+    by simp; wr_omega, ?_, ?_, ?_, ?_⟩
   · intro v hv
     rcases List.mem_append.1 hv with hv | hv
     · rw [hkeep v hv]; exact hi.path v hv
@@ -255,11 +255,11 @@ theorem BfsInv.step {n : ℕ} {G : ℕ → List ℕ} {s hd : ℕ} {Qs D : List �
         rw [hdrop] at this
         exact List.rel_of_pairwise_cons this hx
       rw [hkeep x hxQ]
-      have := hval v hv; omega
+      have := hval v hv; wr_omega
     · rw [hnewD x hx]
-      have := hval v hv; omega
+      have := hval v hv; wr_omega
   · intro x hx y hy
-    rw [List.take_append_of_le_length (by omega), htake] at hx
+    rw [List.take_append_of_le_length (by wr_omega), htake] at hx
     rcases List.mem_append.1 hx with hx | hx
     · have hxQ : x ∈ Qs := List.mem_of_mem_take hx
       obtain ⟨h1, h2⟩ := hi.closed x hx y hy
@@ -277,7 +277,7 @@ theorem BfsInv.le_of_path {n : ℕ} {G : ℕ → List ℕ} {s : ℕ} {Qs D : Lis
   | refl => exact ⟨hi.src, by rw [hi.src_val]⟩
   | step _ hy ih =>
     obtain ⟨h1, h2⟩ := hi.closed _ (by rw [List.take_length]; exact ih.1) _ hy
-    exact ⟨h1, by omega⟩
+    exact ⟨h1, by wr_omega⟩
 
 /-- **The search is right**: when all found vertices are done, the cells hold the answer. -/
 theorem BfsInv.bfsDist {n : ℕ} {G : ℕ → List ℕ} {s : ℕ} {Qs D : List ℕ}
@@ -287,8 +287,8 @@ theorem BfsInv.bfsDist {n : ℕ} {G : ℕ → List ℕ} {s : ℕ} {Qs D : List �
   · right
     have hlt := hi.good.val_lt v hvQ
     have hle := hi.good.length_le
-    refine ⟨by omega, hi.path v hvQ, fun j hj hpj => ?_⟩
-    have := (hi.le_of_path hpj).2; omega
+    refine ⟨by wr_omega, hi.path v hvQ, fun j hj hpj => ?_⟩
+    have := (hi.le_of_path hpj).2; wr_omega
   · left
     refine ⟨?_, fun k hpk => hvQ (hi.le_of_path hpk).1⟩
     by_contra h
@@ -312,10 +312,10 @@ theorem qcells_append (n : ℕ) (Qs : List ℕ) (v : ℕ) :
   simp only [List.length_set, length_qcells] at hi
   simp only [qcells, List.getElem_set, List.getElem_map, List.getElem_range]
   rcases lt_trichotomy i Qs.length with hlt | rfl | hgt
-  · rw [ite_neg' (by omega), List.getD_append _ _ _ _ hlt]
+  · rw [ite_neg' (by wr_omega), List.getD_append _ _ _ _ hlt]
   · simp
-  · rw [ite_neg' (by omega), List.getD_eq_default _ _ (by omega),
-      List.getD_eq_default _ _ (by simp only [List.length_append, List.length_singleton]; omega)]
+  · rw [ite_neg' (by wr_omega), List.getD_eq_default _ _ (by wr_omega),
+      List.getD_eq_default _ _ (by simp only [List.length_append, List.length_singleton]; wr_omega)]
 
 theorem qcells_getElem {n : ℕ} {Qs : List ℕ} {i : ℕ} (h : i < (qcells n Qs).length) :
     (qcells n Qs)[i] = Qs.getD i 0 := by
@@ -370,11 +370,11 @@ theorem bfsScan_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some
   sep_apply (adj_eq o b n G).symm
   have hlo := length_offsets n G
   have hD := h_3.length
-  have hO0 : (offsets n G)[u]'(by omega) = start G u := by
-    rw [← List.getD_eq_getElem _ 0, offsets_getD G (by omega)]
-  have hO1 : (offsets n G)[u + 1]'(by omega) = start G u + (G u).length := by
-    rw [← List.getD_eq_getElem _ 0, offsets_getD G (by omega), start_succ]
-  have hDu : D[u]'(by omega) = D.getD u 0 := (List.getD_eq_getElem _ _ _).symm
+  have hO0 : (offsets n G)[u]'(by wr_omega) = start G u := by
+    rw [← List.getD_eq_getElem _ 0, offsets_getD G (by wr_omega)]
+  have hO1 : (offsets n G)[u + 1]'(by wr_omega) = start G u + (G u).length := by
+    rw [← List.getD_eq_getElem _ 0, offsets_getD G (by wr_omega), start_succ]
+  have hDu : D[u]'(by wr_omega) = D.getD u 0 := (List.getD_eq_getElem _ _ _).symm
   sep_step
   sep_step
   sep_step
@@ -394,27 +394,27 @@ theorem bfsScan_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some
     [Assn.list o (offsets n G), Assn.list b (targets n G),
       Assn.list h (scan n (D.getD u 0 + 1) (D, Qs) ((G u).take (j - start G u))).1,
       Assn.list q (qcells n (scan n (D.getD u 0 + 1) (D, Qs) ((G u).take (j - start G u))).2)]⟩
-  · obtain ⟨r, rfl⟩ : ∃ r, j = start G u + r := ⟨j - start G u, by omega⟩
-    have hr : r < (G u).length := by omega
+  · obtain ⟨r, rfl⟩ : ∃ r, j = start G u + r := ⟨j - start G u, by wr_omega⟩
+    have hr : r < (G u).length := by wr_omega
     rw [Nat.add_sub_cancel_left]
-    rw [show start G u + r + 1 - start G u = r + 1 by omega, scan_take_succ hr]
+    rw [show start G u + r + 1 - start G u = r + 1 by wr_omega, scan_take_succ hr]
     have hsub : ∀ v ∈ (G u).take r, v < n := fun v hv => h_2 u h_1 v (List.mem_of_mem_take hv)
-    have hgS := (scan_spec hsub h_3 (by omega)).1
+    have hgS := (scan_spec hsub h_3 (by wr_omega)).1
     generalize scan n (D.getD u 0 + 1) (D, Qs) ((G u).take r) = S at hgS ⊢
     obtain ⟨D', Q'⟩ := S
     simp only at hgS ⊢
     have hlt := length_targets n G
     have hsu := start_succ G u
-    have hsn := start_mono G (show u + 1 ≤ n by omega)
-    have hT : (targets n G)[start G u + r]'(by omega) = (G u).getD r 0 := by
+    have hsn := start_mono G (show u + 1 ≤ n by wr_omega)
+    have hT : (targets n G)[start G u + r]'(by wr_omega) = (G u).getD r 0 := by
       rw [← List.getD_eq_getElem _ 0, targets_getD h_1 hr]
     have hv : (G u).getD r 0 < n := by
       rw [List.getD_eq_getElem _ _ hr]; exact h_2 u h_1 _ (List.getElem_mem hr)
     have hD' := hgS.length
     have hql := length_qcells n Q'
-    have hv' : (targets n G)[start G u + r]'(by omega) < n := hT ▸ hv
-    have hget : D'[(targets n G)[start G u + r]]'(by omega) = D'.getD ((G u).getD r 0) 0 := by
-      rw [← hT, List.getD_eq_getElem _ _ (by omega)]
+    have hv' : (targets n G)[start G u + r]'(by wr_omega) < n := hT ▸ hv
+    have hget : D'[(targets n G)[start G u + r]]'(by wr_omega) = D'.getD ((G u).getD r 0) 0 := by
+      rw [← hT, List.getD_eq_getElem _ _ (by wr_omega)]
     sep_step
     · have hc : D'.getD ((G u).getD r 0) 0 = n := hget ▸ hcond
       have hQ := hgS.length_lt hv hc
@@ -447,8 +447,8 @@ theorem fillD_succ (n i : ℕ) : (fillD n i).set i n = fillD n (i + 1) := by
   · subst h; simp
   · rw [ite_neg' h]
     by_cases h' : v < i
-    · rw [ite_pos' h', ite_pos' (by omega)]
-    · rw [ite_neg' h', ite_neg' (by omega)]
+    · rw [ite_pos' h', ite_pos' (by wr_omega)]
+    · rw [ite_neg' h', ite_neg' (by wr_omega)]
 
 theorem fillD_set (n s : ℕ) : (fillD n n).set s 0 = bfsInitD n s := by
   refine List.ext_getElem (by simp [fillD, bfsInitD]) fun v hv _ => ?_
@@ -544,13 +544,14 @@ theorem bfs_meets {w : ℕ} {p : Program} {f scanP : ℕ} (hp : p.procs[f]? = so
   sep_apply (congrArg (Assn.list h) (fillD_zero n)).symm
   sep_apply (congrArg (Assn.list (h + n)) (qcells_nil n)).symm
   have hq0 := length_qcells n []
+  have hf0 := length_fillD n 0
   sep_for fun i => ⟨[o, b, n, s, h, i, 0, 0, 0], i ≤ n ∧ (fillD n i).length = n,
     20 * (n - i) + (70 * n + 45 * start G n + 45), [Assn.adj o b n G, Assn.list h (fillD n i),
       Assn.list (h + n) (qcells n []), Assn.tank (h + (n + n)) r]⟩
   · sep_run
     · exact fillD_succ n i
     · exact length_fillD n _
-  · have hq1 : 0 < n := by omega
+  · have hq1 : 0 < n := by wr_omega
     sep_step
     rw [fillD_set n s]
     sep_step
@@ -580,14 +581,14 @@ theorem bfs_meets {w : ℕ} {p : Program} {f scanP : ℕ} (hp : p.procs[f]? = so
       have hpre : (scan n (D.getD (Qs.getD hd 0) 0 + 1) (D, Qs) (G (Qs.getD hd 0))).2.take (hd + 1) =
           Qs.take (hd + 1) := by
         obtain ⟨new, hnew, -⟩ := (scan_spec (h_2 _ hun) hgood hdu).2.1
-        rw [hnew, List.take_append_of_le_length (by omega)]
+        rw [hnew, List.take_append_of_le_length (by wr_omega)]
       rw [hpre] at hdeg'
       sep_step
       rw [qcells_getElem] at hu_1
       subst hu_1
       sep_run
-      rw [hpre]; push_cast; omega
-    · obtain rfl : hd = Qs.length := by have := hinv_2.hd_le; omega
+      rw [hpre]; push_cast; wr_omega
+    · obtain rfl : hd = Qs.length := by have := hinv_2.hd_le; wr_omega
       have hdist := hinv_2.bfsDist
       sep_apply Assn.dists_intro (h := h) hdist
       sep_apply Assn.qcells_le_block (h + n) n Qs
@@ -595,7 +596,7 @@ theorem bfs_meets {w : ℕ} {p : Program} {f scanP : ℕ} (hp : p.procs[f]? = so
       have hdeg := degsum_le (G := G) (hinv_2.good.nodup.sublist (List.take_sublist Qs.length _))
         (fun x hx => hinv_2.good.lt x (List.mem_of_mem_take hx))
       sep_run
-  · simp only [bfsCost]; push_cast; omega
+  · simp only [bfsCost]; push_cast; wr_omega
 
 /-! ### Costs in `O` form -/
 
@@ -605,13 +606,13 @@ variable {w : ℕ} {p : Program} {f : ℕ}
 
 theorem bfsScan_meetsO (hp : p.procs[f]? = some bfsScan) :
     MeetsO w p f bfsScanSpec fun x _ => (x.2.1 x.2.2.2.2).length + 1 :=
-  MeetsO.of_meets (bfsScan_meets hp) ⟨45, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (bfsScan_meets hp) ⟨45, fun _ => by dsimp only; wr_omega⟩
 
 /-- The search takes `O(n + m)` steps, for `m = start G n` edges. -/
 theorem bfs_meetsO {scanP : ℕ} (hp : p.procs[f]? = some (bfs scanP))
     (hscan : p.procs[scanP]? = some bfsScan) :
     MeetsO w p f (bfsSpec w) fun x _ => x.1 + start x.2.1 x.1 + 1 :=
-  MeetsO.of_meets (bfs_meets hp (bfsScan_meets hscan)) ⟨100, fun _ => by simp only [bfsCost]; omega⟩
+  MeetsO.of_meets (bfs_meets hp (bfsScan_meets hscan)) ⟨100, fun _ => by simp only [bfsCost]; wr_omega⟩
 
 end CostO
 

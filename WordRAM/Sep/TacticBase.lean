@@ -3,6 +3,8 @@ module
 public import WordRAM.Sep.EntailRules
 public import WordRAM.Sep.ExecLoopAny
 public import WordRAM.Fit
+public import WordRAM.Sep.FastOmega
+public import WordRAM.Sep.FastLinarith
 
 /-!
 # Helpers of the tactics of the second layer
@@ -96,7 +98,12 @@ meta def premGoal (a : Lean.Expr) (ty : Option Lean.Expr := none) (tag : Name :=
     | some t => pure t
     | none => instantiateMVars (← inferType a)
   let m ← mkFreshExprSyntheticOpaqueMVar t tag
-  unless ← isDefEq a m do throwError "sep: a premise does not have the expected type{indentExpr t}"
+  -- with a given type, the proof keeps it (`@id t m`): the kernel then compares the premise and
+  -- the proof of the new goal with it, not with each other. Two steps that write the same list
+  -- of atoms as `pre ++ B :: post` with different `pre` would make the kernel compare different
+  -- atoms of the same place, which can be slow.
+  let v ← if ty.isSome then mkExpectedTypeHint m t else pure m
+  unless ← isDefEq a v do throwError "sep: a premise does not have the expected type{indentExpr t}"
   return m.mvarId!
 
 /-- Assign the premise `a` with the proof `pr`. -/
@@ -150,6 +157,19 @@ meta def mkAppend (α : Lean.Expr) (pre post : List Lean.Expr) : MetaM Lean.Expr
 /-- The type `Assn`. -/
 meta def assnTy : Lean.Expr := mkConst ``WordRAM.Assn
 
+/-- `Hs.prod` for a list `Hs` of assertions (as `mkAppM` builds it, without searching for the
+instances each time). -/
+meta def assnProd (Hs : Lean.Expr) : MetaM Lean.Expr := do
+  return mkApp4 (mkConst ``List.prod [0]) assnTy
+    (← FastOmega.synthOnce (mkApp (mkConst ``Mul [0]) assnTy))
+    (← FastOmega.synthOnce (mkApp (mkConst ``One [0]) assnTy)) Hs
+
+/-- `A * B` for assertions `A` and `B` (as `mkAppM` builds it, without searching for the instance
+each time). -/
+meta def assnMul (A B : Lean.Expr) : MetaM Lean.Expr := do
+  return mkApp6 (mkConst ``HMul.hMul [0, 0, 0]) assnTy assnTy assnTy
+    (← FastOmega.synthOnce (mkApp3 (mkConst ``HMul [0, 0, 0]) assnTy assnTy assnTy)) A B
+
 /-- The type `ℕ`. -/
 meta def natTy : Lean.Expr := mkConst ``Nat
 
@@ -196,6 +216,26 @@ meta def renameFacts (g : MVarId) (old : Std.HashSet FVarId)
 meta def cleanDecls : List Name :=
   [``SInv.assn, ``SInv.setReg, ``outcomePost, ``SE.loopPost, ``Spec.below]
 
+/-- `cleanHeads`, once computed. -/
+meta initialize cleanHeadsRef : IO.Ref (Option (List Name)) ← IO.mkRef none
+
+/-- The constants that `clean` can act on: those of `cleanDecls`, the heads of the left sides of
+its equations, and `Spec.pre` and `Spec.post` (whose specifications it unfolds). -/
+meta def cleanHeads : MetaM (List Name) := do
+  if let some hs ← cleanHeadsRef.get then return hs
+  let mut hs := cleanDecls ++ [``Spec.pre, ``Spec.post]
+  for d in [``List.nil_append, ``List.getElem_cons_zero, ``List.getElem_cons_succ,
+      ``SepFit.value_returned, ``SepFit.value_normal] do
+    let ty ← inferType (← mkConstWithFreshMVarLevels d)
+    let lhs ← forallTelescopeReducing ty fun _ b => do
+      let b ← whnfR b
+      return if b.isAppOfArity ``Eq 3 then some (b.getArg! 1) else none
+    if let some lhs := lhs then
+      if let some n := lhs.getAppFn.constName? then
+        unless hs.contains n do hs := n :: hs
+  cleanHeadsRef.set (some hs)
+  return hs
+
 /-- The heads of the specifications in `e` (in `Spec.pre S …` and `Spec.post S …`). -/
 meta def specConsts (e : Lean.Expr) : MetaM (List Name) := do
   let e ← instantiateMVars e
@@ -238,27 +278,76 @@ meta partial def consLength (e : Lean.Expr) : Lean.Expr :=
 `(x :: l)[0] = x`, `(x :: l)[i + 1] = l[i]`, and the unfolding of the definitions of
 `cleanDecls` and of `extra`, by `dsimp`. The specifications are unfolded again
 while new ones appear (`S.withCost T` unfolds to a post of `S`, which is unfolded next). -/
-meta def clean (e : Lean.Expr) (extra : List Name := []) : MetaM Lean.Expr := do
-  let mut e ← instantiateMVars e
+meta def cleanCore (e : Lean.Expr) (extra : List Name := []) : MetaM Lean.Expr := do
+  let mut e := e
+  -- Nothing to do when no constant that the rewriting below can act on occurs in `e`.
+  let heads ← cleanHeads
+  let env ← getEnv
+  -- what `dsimp` can rewrite: the constants above, and redexes of beta, eta, structure eta,
+  -- `let`, projections (of a constructor), matchers and recursors
+  let isCtorApp (y : Lean.Expr) : Bool :=
+    match y.getAppFn with
+    | .const c _ => (env.find? c).any (·.isCtor)
+    | _ => false
+  let isProjApp (y : Lean.Expr) : Bool :=
+    y.isProj || match y.getAppFn with
+      | .const m _ => (env.getProjectionFnInfo? m).isSome
+      | _ => false
+  let acts (x : Lean.Expr) : Bool :=
+    x.isLet || (x.isApp && x.getAppFn.isLambda) || (x.isLambda && x.eta != x) ||
+    (isCtorApp x && x.getAppArgs.any isProjApp) ||
+    (match x with
+      | .proj _ _ b => isCtorApp b
+      | _ => false) ||
+    (x.isApp && match x.getAppFn with
+      | .const n _ =>
+        match env.getProjectionFnInfo? n with
+        | some info => (x.getArg? info.numParams).any isCtorApp
+        | none => false
+      | _ => false) ||
+    match x with
+    | .const n _ => heads.contains n || extra.contains n ||
+        Meta.isMatcherCore env n || isCasesOnRecursor env n || isRecCore env n
+    | _ => false
+  unless (e.find? acts).isSome do
+    return consLength e
   let mut done : List Name := []
   for k in [:8] do
     let specs := (← specConsts e).filter (!done.contains ·)
     if k > 0 && specs.isEmpty then break
     done := done ++ specs
-    let mut st : SimpTheorems := {}
-    for d in cleanDecls ++ extra ++ done do
-      st ← st.addDeclToUnfold d
-    -- equations that hold by `rfl`: `[] ++ l`, the first cells of a list literal, the value of
-    -- an outcome that is a constructor
-    for d in [``List.nil_append, ``List.getElem_cons_zero, ``List.getElem_cons_succ,
-        ``SepFit.value_returned, ``SepFit.value_normal] do
-      st ← st.addConst d
-    let ctx ← Simp.mkContext (config := {}) (simpTheorems := #[st])
-      (congrTheorems := ← getSimpCongrTheorems)
+    let names := cleanDecls ++ extra ++ done
+    let ctx ←
+      if let some c := (← WordRAM.FastOmega.cleanSets.get)[names]? then pure c
+      else
+        let mut st : SimpTheorems := {}
+        for d in cleanDecls ++ extra ++ done do
+          st ← st.addDeclToUnfold d
+        -- equations that hold by `rfl`: `[] ++ l`, the first cells of a list literal, the value of
+        -- an outcome that is a constructor
+        for d in [``List.nil_append, ``List.getElem_cons_zero, ``List.getElem_cons_succ,
+            ``SepFit.value_returned, ``SepFit.value_normal] do
+          st ← st.addConst d
+        let c ← Simp.mkContext (config := {}) (simpTheorems := #[st])
+          (congrTheorems := ← getSimpCongrTheorems)
+        WordRAM.FastOmega.cleanSets.modify (·.insert names c)
+        pure c
     let (e', _) ← Lean.Meta.dsimp e ctx
     e := e'
   return consLength e
 
+
+/-- Cached wrapper around `cleanCore`, keeping results by term for subsequent calls. -/
+meta def clean (e : Lean.Expr) (extra : List Name := []) : MetaM Lean.Expr := do
+  let e ← instantiateMVars e
+  if e.hasMVar then
+    return ← cleanCore e extra
+  let key := (e, extra)
+  if let some r := (← WordRAM.FastOmega.cleanCache.get)[key]? then
+    return r
+  let r ← cleanCore e extra
+  WordRAM.FastOmega.cleanCache.modify fun m => (if m.size > 50000 then {} else m).insert key r
+  return r
 
 /-- Replace the target of `g` by its cleaned form. -/
 meta def cleanGoal (g : MVarId) : MetaM MVarId := g.withContext do
@@ -280,10 +369,32 @@ meta def withBudget {α : Type} (n : ℕ) (x : TacticM α) : TacticM α := do
   withCurrHeartbeats <|
     withTheReader Core.Context (fun c => { c with maxHeartbeats := n * 1000 }) x
 
+/-- The heartbeat budget of a side tactic, from the text of the tactic, so that a tactic that will
+fail stops early. -/
+meta def sideBudgetOf (t : String) : ℕ :=
+  let t := String.intercalate " " ((t.splitOn " ").filter (· ≠ ""))
+  if t == "rfl" || t == "exact rfl" then 1000
+  else if t == "wr_nlinarith" then 1000
+  else if t == "wram_fit_core" then 3000
+  else if t.startsWith "( subst_vars" || t.startsWith "(subst_vars" then 4000
+  else if (t.splitOn "sep_len").length > 1 && t.startsWith "(" then 8000
+  else if (t.splitOn "List.getD_eq_getElem").length > 1 then 3000
+  else if (t.splitOn "exfalso").length > 1 then 2000
+  else if t.startsWith "( intros" || t.startsWith "(intros" then 3000
+  else if (t.splitOn "rfl | sep_omega").length > 1 then 3000
+  else if t.startsWith "( push_cast" || t.startsWith "(push_cast" then 8000
+  else if t == "simp" || t == "simp [ * ]" || t == "simp [*]" then 5000
+  else if t.startsWith "( congr" || t.startsWith "(congr" then 4000
+  else if (t.splitOn "sep_update").length > 1 then 6000
+  else if t == "ac_rfl" then 2000
+  else sideBudget
+
 /-- Run `tac` on `g` with the heartbeat budget `budget`; true if it closes `g`. On failure,
 also by a time-out of the budget, nothing changes. -/
 meta def runTac (g : MVarId) (tac : TSyntax `tactic) (budget : ℕ := sideBudget) :
     TacticM Bool := do
+  let budget := if budget == sideBudget then
+      sideBudgetOf ((toString tac.raw.prettyPrint).replace "\n" " ") else budget
   let s ← saveState
   let act : TacticM Bool := withBudget budget do
     let gs ← Tactic.run g (Term.withoutErrToSorry (withoutRecover (evalTactic tac)))
@@ -291,9 +402,9 @@ meta def runTac (g : MVarId) (tac : TSyntax `tactic) (budget : ℕ := sideBudget
     s.restore
     return false
   if budget == 0 then
-    try act catch _ => s.restore; return false
+    try act catch _ => do s.restore; pure false
   else
-    tryCatchRuntimeEx act fun _ => do s.restore; return false
+    tryCatchRuntimeEx act fun _ => do s.restore; pure false
 
 /-! ### `omega` with the signs of quotients and products -/
 
@@ -334,6 +445,22 @@ meta partial def intProds (e : Lean.Expr) (acc : Array Lean.Expr := #[]) : Array
     | .app f a => intProds f (intProds a acc)
     | .mdata _ b => intProds b acc
     | _ => acc
+
+/-- A proof of `0 ≤ t` for a product `t` of `ℤ` whose factors are casts of natural numbers and
+numerals that are not negative, built from `Int.mul_nonneg` and `Int.natCast_nonneg`. -/
+meta partial def castProdNonneg? (t : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  if t.isAppOfArity ``HMul.hMul 6 then
+    let a := t.getArg! 4
+    let b := t.getArg! 5
+    let some pa ← castProdNonneg? a | return none
+    let some pb ← castProdNonneg? b | return none
+    return some (mkApp4 (mkConst ``Int.mul_nonneg) a b pa pb)
+  if t.isAppOfArity ``Nat.cast 3 && (t.getArg! 0).isConstOf ``Int then
+    return some (mkApp (mkConst ``Int.natCast_nonneg) (t.getArg! 2))
+  if let some k := t.int? then
+    if k ≥ 0 then
+      return some (← mkDecideProof (← mkAppM ``LE.le #[← mkNumeral (mkConst ``Int) 0, t]))
+  return none
 
 /-- The exponents `e` of the powers `2 ^ e` of natural numbers in `t` whose exponent is not a
 numeral, added to `acc`. -/
@@ -417,27 +544,400 @@ meta def addArithFacts (g : MVarId) (prods : Bool) : TacticM MVarId := g.withCon
       let (m₂, k₂) := keyed[j]!
       unless k₁ == k₂ do continue
       let ty ← mkEq m₁ m₂
+      -- `a * b = b * a` directly
+      if m₁.isAppOfArity ``HMul.hMul 6 &&
+          m₂.isAppOfArity ``HMul.hMul 6 && m₁.getArg! 4 == m₂.getArg! 5 &&
+          m₁.getArg! 5 == m₂.getArg! 4 && (m₁.getArg! 0).isConstOf ``Nat then
+        let pf := mkApp2 (mkConst ``Nat.mul_comm) (m₁.getArg! 4) (m₁.getArg! 5)
+        let (_, g'') ← (← g'.assert `hmul ty pf).intro1
+        g' := g''
+        continue
       let m ← mkFreshExprSyntheticOpaqueMVar ty
       if ← runTac m.mvarId! (← `(tactic| ac_rfl)) then
         let (_, g'') ← (← g'.assert `hmul ty m).intro1
         g' := g''
   for t in (if prods then intProds tgt else #[]) do
     let ty ← mkAppM ``LE.le #[← mkNumeral (mkConst ``Int) 0, t]
+    if let some pf ← castProdNonneg? t then
+      let (_, g'') ← (← g'.assert `hprod ty pf).intro1
+      g' := g''
+      continue
     let m ← mkFreshExprSyntheticOpaqueMVar ty
     if ← runTac m.mvarId! (← `(tactic| positivity)) then
       let (_, g'') ← (← g'.assert `hprod ty m).intro1
       g' := g''
   return g'
 
+/-- Whether `e` is the type `ℕ` or `ℤ`. -/
+meta def isNatOrInt (e : Lean.Expr) : Bool := e.isConstOf ``Nat || e.isConstOf ``Int
+
+/-- The atoms of `omega` in `e`, added to `acc`: the maximal subterms of `ℕ` and `ℤ` that are not
+built by `+`, `-`, `*`, `/`, `%`, casts and numerals, inside the connectives and the relations of
+`ℕ` and `ℤ` that `omega` reads. A product of two unknowns, a quotient by an unknown and a power
+`2 ^ e` are atoms, and their parts are taken too. Facts of other types give no atom. -/
+meta partial def omegaAtoms (e : Lean.Expr) (acc : Array Lean.Expr) : Array Lean.Expr :=
+  let e := e.consumeMData
+  let add (acc : Array Lean.Expr) (t : Lean.Expr) := if acc.contains t then acc else acc.push t
+  if e.isAppOfArity ``And 2 || e.isAppOfArity ``Or 2 || e.isAppOfArity ``Iff 2 then
+    omegaAtoms e.appArg! (omegaAtoms e.appFn!.appArg! acc)
+  else if e.isAppOfArity ``Not 1 then omegaAtoms e.appArg! acc
+  else if e.isArrow then omegaAtoms e.bindingBody! (omegaAtoms e.bindingDomain! acc)
+  else if (e.isAppOfArity ``Eq 3 || e.isAppOfArity ``Ne 3) then
+    if isNatOrInt (e.getArg! 0) then omegaAtoms (e.getArg! 2) (omegaAtoms (e.getArg! 1) acc)
+    else acc
+  else if e.isAppOfArity ``LE.le 4 || e.isAppOfArity ``LT.lt 4 || e.isAppOfArity ``GE.ge 4 ||
+      e.isAppOfArity ``GT.gt 4 then
+    if isNatOrInt (e.getArg! 0) then omegaAtoms (e.getArg! 3) (omegaAtoms (e.getArg! 2) acc)
+    else acc
+  else if e.isAppOfArity ``HAdd.hAdd 6 || e.isAppOfArity ``HSub.hSub 6 then
+    omegaAtoms (e.getArg! 5) (omegaAtoms (e.getArg! 4) acc)
+  else if e.isAppOfArity ``HMul.hMul 6 then
+    let a := e.getArg! 4
+    let b := e.getArg! 5
+    if isNatNum a || a.int?.isSome then omegaAtoms b acc
+    else if isNatNum b || b.int?.isSome then omegaAtoms a acc
+    else omegaAtoms b (omegaAtoms a (add acc e))
+  else if e.isAppOfArity ``HDiv.hDiv 6 || e.isAppOfArity ``HMod.hMod 6 then
+    let b := e.getArg! 5
+    if isNatNum b || b.int?.isSome then omegaAtoms (e.getArg! 4) acc
+    else omegaAtoms b (omegaAtoms (e.getArg! 4) (add acc e))
+  else if e.isAppOfArity ``HPow.hPow 6 then
+    if isNatNum (e.getArg! 5) then omegaAtoms (e.getArg! 4) acc
+    else omegaAtoms (e.getArg! 5) (add acc e)
+  else if e.isAppOfArity ``Nat.cast 3 || e.isAppOfArity ``Neg.neg 3 then omegaAtoms e.appArg! acc
+  else if e.isAppOfArity ``Nat.succ 1 || e.isAppOfArity ``Int.toNat 1 ||
+      e.isAppOfArity ``Int.natAbs 1 then omegaAtoms e.appArg! acc
+  else if e.isAppOfArity ``Min.min 4 || e.isAppOfArity ``Max.max 4 then
+    omegaAtoms (e.getArg! 3) (omegaAtoms (e.getArg! 2) acc)
+  else if e.isAppOfArity ``Dvd.dvd 4 then
+    omegaAtoms (e.getArg! 3) (omegaAtoms (e.getArg! 2) acc)
+  else if e.isAppOfArity ``Fin.val 2 then omegaAtoms (e.getArg! 0) (add acc e)
+  else if isNatNum e || e.int?.isSome || e.isConstOf ``True || e.isConstOf ``False then acc
+  else if e.isAppOfArity ``OfNat.ofNat 3 then acc
+  else add acc e
+
+end SepImpl
+
+namespace SepImpl
+
+open Lean Meta
+
+/-- The sides of a relation `a R b` (also under `¬`): `(a, b)`. -/
+meta def relSides (t : Lean.Expr) : Option (Lean.Expr × Lean.Expr) :=
+  let t := if t.isAppOfArity ``Not 1 then t.appArg! else t
+  if t.isAppOfArity ``Eq 3 || t.isAppOfArity ``Ne 3 then some (t.getArg! 1, t.getArg! 2)
+  else if t.isAppOfArity ``LE.le 4 || t.isAppOfArity ``LT.lt 4 || t.isAppOfArity ``GE.ge 4 ||
+      t.isAppOfArity ``GT.gt 4 then some (t.getArg! 2, t.getArg! 3)
+  else none
+
+/-- Close the goal `a R b` of numbers with a fact `a' R b'` with the same relation that shares a
+side with it (`a' = a` or `b' = b` as terms) and whose other side is equal to the goal's up to
+reducible unfolding, after unfolding the definition at the head of one of the two sides once
+(`hfit : f n < 2 ^ w` for the goal `body n < 2 ^ w`, where `body n` is the definition of `f n`).
+Each fact gets `n` thousand heartbeats, and all of them `total` thousand. -/
+meta def assumptionOneSide (g : MVarId) (tgt : Lean.Expr) (n total : ℕ) (salt : UInt64 := 0) :
+    MetaM Bool :=
+    g.withContext do
+  let some (a, b) := relSides tgt | return false
+  let neg := tgt.isAppOfArity ``Not 1
+  let head := (if neg then tgt.appArg! else tgt).getAppFn.constName?
+  let h0 ← IO.getNumHeartbeats
+  for d in (← getLCtx).foldl (fun acc d => acc.push d) (#[] : Array LocalDecl) |>.reverse do
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    if ty.isAppOfArity ``Not 1 != neg then continue
+    if (if neg then ty.appArg! else ty).getAppFn.constName? != head then continue
+    let some (a', b') := relSides ty | continue
+    let (x, y) ← if a' == a then pure (b, b') else if b' == b then pure (a, a') else continue
+    let used := (← IO.getNumHeartbeats) - h0
+    if used ≥ total * 1000 then return false
+    -- a comparison that failed before (in this declaration) fails again
+    let key := mixHash salt (mixHash (hash x) (hash y))
+    if (← WordRAM.FastOmega.oneSideFails.get).contains key then
+      continue
+    let s ← saveState
+    let close : MetaM Bool := withReducibleAndInstances do
+      if ← isDefEq x y then return true
+      if let some y' ← withDefault (unfoldDefinition? y) then
+        if ← isDefEq x y' then return true
+      if let some x' ← withDefault (unfoldDefinition? x) then
+        if ← isDefEq x' y then return true
+      return false
+    let ok ← tryCatchRuntimeEx
+      (withCurrHeartbeats <|
+        withTheReader Core.Context
+          (fun c => { c with maxHeartbeats := min (n * 1000) (total * 1000 - used) }) close)
+      (fun _ => pure false)
+    if ok then
+      -- The fact proves the goal: the two are equal up to unfolding definitions.
+      g.assign (← mkExpectedTypeHint d.toExpr tgt)
+      return true
+    s.restore
+    -- (only a comparison that had its whole budget)
+    if total * 1000 - used ≥ n * 1000 then
+      WordRAM.FastOmega.oneSideFails.modify (·.insert key)
+  return false
+
+/-- `assumption` on `g` with a heartbeat budget of `n` thousand for each fact and `total`
+thousand in all: the facts are tried from the last one, as `assumption` does, and a fact whose
+comparison with the goal runs out of its budget is skipped. -/
+meta def assumptionEach (g : MVarId) (n total : ℕ) (sameHead : Bool := false) : MetaM Bool :=
+    g.withContext do
+  let tgt ← instantiateMVars (← g.getType)
+  let head := tgt.getAppFn.constName?
+  let ds := (← getLCtx).foldl (fun acc d => acc.push d) (#[] : Array LocalDecl)
+  let h0 ← IO.getNumHeartbeats
+  for d in ds.reverse do
+    if d.isImplementationDetail then continue
+    if sameHead then
+      if (← instantiateMVars d.type).getAppFn.constName? != head then continue
+    let used := (← IO.getNumHeartbeats) - h0
+    if used ≥ total * 1000 then return false
+    let s ← saveState
+    let ok ← tryCatchRuntimeEx
+      (withCurrHeartbeats <|
+        withTheReader Core.Context
+          (fun c => { c with maxHeartbeats := min (n * 1000) (total * 1000 - used) })
+          (isDefEq d.type tgt))
+      (fun _ => pure false)
+    if ok then
+      g.assign d.toExpr
+      return true
+    s.restore
+  return false
+
+end SepImpl
+
+namespace SepImpl
+
+open Lean Meta in
+/-- The head of a fact for `assumptionHead`: `≥`, `>` as `≤`, `<`, and `≠` as `¬`, which
+reducible unfolding relates. -/
+meta def factHead (t : Lean.Expr) : Option Name :=
+  match t.getAppFn.constName? with
+  | some ``GE.ge => some ``LE.le
+  | some ``GT.gt => some ``LT.lt
+  | some ``Ne => some ``Not
+  | n => n
+
+open Lean Meta in
+/-- `with_reducible assumption`, but a fact is compared with the goal only when it is the same
+term, or when the heads of the two do not show that they differ: two different heads among
+`=`, `≤`, `<`, `¬`, `∧`, `∨`, `↔` (with `≥`, `>`, `≠` read as `≤`, `<`, `¬`) cannot become
+equal by reducible unfolding. -/
+meta def assumptionHead (g : MVarId) : MetaM Bool := g.withContext do
+  let t ← instantiateMVars (← g.getType)
+  let rigid := [``Eq, ``LE.le, ``LT.lt, ``Not, ``And, ``Or, ``Iff]
+  let ht := factHead t
+  for d in (← getLCtx).decls.toArray.reverse do
+    let some d := d | continue
+    if d.isImplementationDetail then continue
+    let ty ← instantiateMVars d.type
+    if ty == t then
+      g.assign d.toExpr
+      return true
+    let hd := factHead ty
+    if let (some a, some b) := (ht, hd) then
+      if a != b && rigid.contains a && rigid.contains b then continue
+    if ← withReducible (isDefEq ty t) then
+      g.assign d.toExpr
+      return true
+  return false
+
+/-- Whether `t` (or the fact it negates) is a relation `=`, `≠`, `≤`, `<`, `≥`, `>` of `ℕ` or
+`ℤ`: the goals for which `sep_assumption` looks for a fact that shares one side. -/
+meta def relNumGoal (t : Lean.Expr) : Bool :=
+  let t' := if t.isAppOfArity ``Not 1 then t.appArg! else t
+  let rel := t'.isAppOfArity ``Eq 3 || t'.isAppOfArity ``Ne 3 || t'.isAppOfArity ``LE.le 4 ||
+    t'.isAppOfArity ``LT.lt 4 || t'.isAppOfArity ``GE.ge 4 || t'.isAppOfArity ``GT.gt 4
+  rel && ((t'.getArg! 0).isConstOf ``Nat || (t'.getArg! 0).isConstOf ``Int)
+
 end SepImpl
 
 open Lean Elab Tactic SepImpl in
-/-- `omega`, with the facts that it misses about quotients of natural numbers (`addArithFacts`).
-The tactics run it for every side condition of arithmetic. -/
+/-- `assumption` up to reducible unfolding; failing that, `assumption` with all unfolding, where
+each fact has its own small heartbeat budget (`2000`): a fact that matches the goal only after
+unfolding definitions matches quickly, and a fact whose comparison unfolds large terms is
+skipped. -/
+elab "sep_assumption" : tactic => do
+  let s ← saveState
+  try
+    unless ← assumptionHead (← getMainGoal) do
+      throwError "sep_assumption: no fact is the goal"
+    replaceMainGoal []
+  catch _ =>
+    s.restore
+    let g ← getMainGoal
+    let t ← instantiateMVars (← g.getType)
+    let t' := if t.isAppOfArity ``Not 1 then t.appArg! else t
+    let rel := t'.isAppOfArity ``Eq 3 || t'.isAppOfArity ``Ne 3 || t'.isAppOfArity ``LE.le 4 ||
+      t'.isAppOfArity ``LT.lt 4 || t'.isAppOfArity ``GE.ge 4 || t'.isAppOfArity ``GT.gt 4
+    if rel then
+      let ty := t'.getArg! 0
+      if ty.isConstOf ``Nat || ty.isConstOf ``Int then
+        -- `sep_omega` handles the facts that differ by arithmetic. What is left is a fact that
+        -- shares one side with the goal and differs on the other by unfolding.
+        -- in the side condition discharger, this comes after `omega`
+        if (← getOptions).getBool `wordram.sepCascade false then
+          throwError "sep_assumption: no fact matches the goal"
+        let salt := hash ((← Term.getDeclName?).getD .anonymous)
+        unless ← assumptionOneSide g t 20 200 salt do
+          throwError "sep_assumption: no fact matches the goal"
+        replaceMainGoal []
+        return
+    unless ← assumptionEach g 2000 sideBudget (sameHead := true) do
+      throwError "sep_assumption: no fact matches the goal"
+    replaceMainGoal []
+
+namespace SepImpl
+
+open Lean Meta
+
+/-- The facts among `hyps` that can matter to `omega` for the negated goal `seed`, or `none` if
+`seed` has no atom. A fact matters when it shares an atom with the goal, or with a fact that
+matters. An atom of more than `hub` facts (such as `2 ^ w`, in every bound of a word) does not
+link facts: through it every fact would matter. A fact all of whose atoms are such atoms of the
+goal matters, and so does a fact with no atom (such as `False`). -/
+meta def omegaFacts (hyps : Array Lean.Expr) (seed : Lean.Expr) (hub : Nat := 5)
+    (super : Nat := 12) (noAtoms : Bool := false) : MetaM (Option (Array Lean.Expr)) := do
+  let seedAtoms := omegaAtoms seed #[]
+  if seedAtoms.isEmpty && !noAtoms then return none
+  let mut infos : Array (Lean.Expr × Array Lean.Expr) := #[]
+  let mut cnt : Std.HashMap Lean.Expr Nat := {}
+  for h in hyps do
+    let ty ← instantiateMVars (← inferType h)
+    let as := omegaAtoms ty #[]
+    infos := infos.push (h, as)
+    for a in as do cnt := cnt.insert a (cnt.getD a 0 + 1)
+  let mut rel : Std.HashSet Lean.Expr := {}
+  for a in seedAtoms do rel := rel.insert a
+  let mut keep : Array Bool := infos.map fun (_, as) => as.isEmpty
+  let mut changed := true
+  while changed do
+    changed := false
+    for i in [:infos.size] do
+      if keep[i]! then continue
+      let as := infos[i]!.2
+      let nonhub := as.filter fun a => cnt.getD a 0 ≤ hub
+      -- an atom of the goal links unless it is in more than `super` facts
+      let viaSeed := as.any fun a => seedAtoms.contains a && cnt.getD a 0 ≤ super
+      let ok := viaSeed || (if nonhub.isEmpty then as.all rel.contains else nonhub.any rel.contains)
+      if ok then
+        keep := keep.set! i true
+        changed := true
+        for a in nonhub do rel := rel.insert a
+  let mut out : Array Lean.Expr := #[]
+  for i in [:infos.size] do
+    if keep[i]! then out := out.push infos[i]!.1
+  return some out
+
+/-- Run `WordRAM.FastOmega.omega` on `facts` for the goal `m` (whose type is `False`), then again on
+only the facts that its proof uses: the second proof has fewer atoms, so the kernel checks it
+faster. The first proof stays when the second run fails. -/
+meta def omegaShrink (facts : List Lean.Expr) (m : MVarId) (cfg : Omega.OmegaConfig) :
+    MetaM Unit := do
+  let type ← m.getType
+  let m₁ ← mkFreshExprSyntheticOpaqueMVar type
+  WordRAM.FastOmega.omega facts m₁.mvarId! cfg
+  let p₁ ← instantiateMVars m₁
+  let used := (Lean.collectFVars {} p₁).fvarSet
+  let facts' := facts.filter fun h => h.isFVar && used.contains h.fvarId!
+  if facts'.length == facts.length then m.assign p₁; return
+  let s ← saveState
+  let m₂ ← mkFreshExprSyntheticOpaqueMVar type
+  try
+    WordRAM.FastOmega.omega facts' m₂.mvarId! cfg
+    m.assign (← instantiateMVars m₂)
+  catch _ =>
+    s.restore
+    m.assign p₁
+
+/-- Run `omega` on `g` with only the facts that can matter (`omegaFacts`); `false` (and `g` as it
+was) if there is no smaller set of facts or `omega` fails on it. -/
+meta def omegaPruned (g : MVarId) (cfg : Omega.OmegaConfig) : MetaM Bool := do
+  let s ← saveState
+  let isFalse := (← whnfR (← g.getType)).isFalse
+  let some g' ← g.falseOrByContra | return false
+  let ok ← g'.withContext do
+    let hyps ← getLocalHyps
+    if isFalse || hyps.isEmpty then return false
+    let seed ← instantiateMVars (← inferType hyps.back!)
+    let some fs ← omegaFacts hyps seed 5 12 false | return false
+    if fs.size ≥ hyps.size then return false
+    let type ← g'.getType
+    let m ← mkFreshExprSyntheticOpaqueMVar type
+    try
+      omegaShrink fs.toList m.mvarId! cfg
+      let e ← mkAuxTheorem type (← instantiateMVars m) (zetaDelta := true)
+      g'.assign e
+      return true
+    catch _ => return false
+  unless ok do s.restore
+  return ok
+
+/-- Run `omega` on all the facts of the context, using `WordRAM.FastOmega.omega`, which shares the
+parts of its proofs. -/
+meta def omegaAll (g : MVarId) (cfg : Omega.OmegaConfig) : MetaM Unit := do
+  let some g ← g.falseOrByContra | return ()
+  g.withContext do
+    let type ← g.getType
+    let g' ← mkFreshExprSyntheticOpaqueMVar type
+    let hyps := (← getLocalHyps).toList
+    omegaShrink hyps g'.mvarId! cfg
+    let e ← mkAuxTheorem type (← instantiateMVarsProfiling g') (zetaDelta := true)
+    g.assign e
+
+end SepImpl
+
+/-- Faster `omega` for large contexts. It first tries a hypothesis equal to the goal, then runs
+`omega` with shared proof terms on the facts linked to the goal, then on all facts, and at the end
+tries the hypotheses up to instances. It proves the same goals as `omega`, faster on large
+contexts. -/
+syntax (name := wr_omega) "wr_omega" Lean.Parser.Tactic.optConfig : tactic
+
+open Lean Elab Tactic SepImpl in
+/-- Run `wr_omega`: first a fact equal to the goal, then `omegaPruned` on the facts that can matter
+for the goal (a smaller problem gives a smaller proof, and the kernel checks it faster), then
+`omegaAll` on all the facts, and at the end the hypotheses up to instances. -/
+@[tactic wr_omega] meta def evalOmegaPruned : Tactic
+  | `(tactic| wr_omega%$tk $cfg:optConfig) => do
+    unless cfg.raw.getNumArgs == 0 || cfg.raw[0].getNumArgs == 0 do
+      evalTactic (← `(tactic| omega%$tk $cfg:optConfig))
+      return
+    -- a fact that is the goal itself (the same term)
+    let found ← withMainContext do
+      let t ← instantiateMVars (← getMainTarget)
+      (← getLCtx).findDeclRevM? fun d => do
+        if d.isImplementationDetail then return none
+        return if (← instantiateMVars d.type) == t then some d.fvarId else none
+    if let some f := found then
+      closeMainGoal `wr_omega (mkFVar f)
+      return
+    let g ← getMainGoal
+    if ← omegaPruned g {} then
+      replaceMainGoal []
+    else
+      recordExtraModUse (isMeta := false) `Init.Omega
+      try
+        liftMetaFinishingTactic fun g => omegaAll g {}
+      catch ex =>
+        -- outside the cascade (which tries `sep_assumption` itself), a fact that is the goal up to
+        -- instances
+        if (← getOptions).getBool `wordram.sepCascade false then throw ex
+        let s ← saveState
+        try Meta.withReducibleAndInstances (evalAssumption tk)
+        catch _ =>
+          s.restore
+          throw ex
+  | _ => throwUnsupportedSyntax
+
+open Lean Elab Tactic SepImpl in
+/-- Run `wr_omega` with the facts that it misses about quotients of natural numbers
+(`addArithFacts`). The tactics run it for every side condition of arithmetic. -/
 elab "sep_omega" : tactic => do
   let g ← addArithFacts (← getMainGoal) false
   replaceMainGoal [g]
-  evalTactic (← `(tactic| omega))
+  evalTactic (← `(tactic| wr_omega))
 
 /-- Rewrite `Function.update f a v b` in the goal to `v` or `f b`, when `sep_omega` proves
 `b = a` or `b ≠ a` (`Function.update_self`, `Function.update_of_ne`). -/
@@ -451,7 +951,7 @@ open Lean Elab Tactic SepImpl in
 elab "sep_omega_prods" : tactic => do
   let g ← addArithFacts (← getMainGoal) true
   replaceMainGoal [g]
-  evalTactic (← `(tactic| omega))
+  evalTactic (← `(tactic| wr_omega))
 
 namespace SepImpl
 
@@ -553,6 +1053,74 @@ meta def numArgsDiffer (t : Lean.Expr) : MetaM Bool := do
     unless xs[i]! == ys[i]! || (← whnfR (← inferType xs[i]!)).isConstOf ``Nat do return false
   return true
 
+/-- The variables of `e`, with those of the values of its local definitions (again and again):
+the variables `e` stands for once the definitions are unfolded. -/
+meta def fvarsThroughLets (e : Lean.Expr) : MetaM Lean.FVarIdSet := do
+  let mut seen : Lean.FVarIdSet := {}
+  let mut todo := (Lean.collectFVars {} (← instantiateMVars e)).fvarIds
+  while h : todo.size > 0 do
+    let f := todo[todo.size - 1]
+    todo := todo.pop
+    if seen.contains f then continue
+    seen := seen.insert f
+    if let some v ← f.getValue? then
+      todo := todo ++ (Lean.collectFVars {} (← instantiateMVars v)).fvarIds
+  return seen
+
+/-- Substitute in `g` the equations `x = e` (or `e = x`) of the context whose variable `x` is
+in the goal, or whose other side `e` has a variable of the goal (the ones that `substChanges`
+looks for; local definitions count by the variables of their values), again and again while the goal changes; `none` when there is none. The other
+equations cannot change the goal or its link to the facts. -/
+meta def substGoalVars (g : MVarId) : MetaM (Option MVarId) := do
+  let mut g := g
+  let mut done := false
+  for _ in [:32] do
+    let next ← g.withContext do
+      let tgtVars ← fvarsThroughLets (← g.getType)
+      for d in (← getLCtx) do
+        if d.isImplementationDetail || d.isLet then continue
+        let ty ← instantiateMVars d.type
+        let some (_, a, b) := ty.eq? | continue
+        let ok (x e : Lean.Expr) : MetaM Bool := do
+          if !x.isFVar then return false
+          if (← x.fvarId!.getDecl).isLet then return false
+          if !tgtVars.contains x.fvarId! &&
+              !((← fvarsThroughLets e).toList.any tgtVars.contains) then return false
+          return !e.containsFVar x.fvarId!
+        if (← ok a b) || (← ok b a) then
+          if let some g' ← observing? (Lean.Meta.subst g d.fvarId) then return some g'
+      return none
+    match next with
+    | some g' => g := g'; done := true
+    | none => break
+  return if done then some g else none
+
+open Lean Elab Tactic in
+/-- `substGoalVars` on the main goal; fails when it substitutes nothing. -/
+elab "sep_subst_goal" : tactic => do
+  let some g' ← substGoalVars (← getMainGoal) | throwError "sep_subst_goal: nothing to substitute"
+  replaceMainGoal [g']
+
+/-- Whether `sep_subst_goal` can substitute in the context of `g`: whether a fact `x = e` or
+`e = x` has a variable `x` that is not in `e` and relates to the goal (checked on the form of the
+facts only). -/
+meta def substChanges (g : MVarId) : MetaM Bool := g.withContext do
+  let tgtVars ← fvarsThroughLets (← g.getType)
+  for d in (← getLCtx) do
+    if d.isImplementationDetail || d.isLet then continue
+    let ty ← instantiateMVars d.type
+    if let some (_, a, b) := ty.eq? then
+      let ok (x e : Lean.Expr) : MetaM Bool := do
+        if !x.isFVar then return false
+        if (← x.fvarId!.getDecl).isLet then return false
+        -- a variable of the goal, or one whose value mentions a variable of the goal:
+        -- substituting the others changes neither the goal nor its link to the facts
+        if !tgtVars.contains x.fvarId! &&
+            !((← fvarsThroughLets e).toList.any tgtVars.contains) then return false
+        return !e.containsFVar x.fvarId!
+      if (← ok a b) || (← ok b a) then return true
+  return false
+
 /-- The side condition discharger: `assumption`, then `omega`, then `omega` after the length
 lemmas of lists (the simp set `sep_len`, on the goal and its hypotheses), then `omega` with
 `0 < 2 ^ w`; for an equation, `rfl`; for an equation (or `≠`), `simp`, then `simp [*]` (with
@@ -562,15 +1130,22 @@ product of two unknowns. Each tactic has the heartbeat budget `sideBudget`, so a
 out of reach fails fast and stays as a goal. A side condition that fails costs the budgets of
 the tactics that it reaches, so the costly ones (`wram_fit_core`, `nlinarith`) run only on the
 goals that they are for. -/
-meta def trySide (g : MVarId) : TacticM Bool := do
+meta def trySideCore (g : MVarId) : TacticM Bool := do
   let t ← instantiateMVars (← g.getType)
   if t.hasExprMVar then return false
-  if ← runTac g (← `(tactic| assumption)) then return true
+  if ← runTac g (← `(tactic| sep_assumption)) then return true
   if ← runTac g (← `(tactic| sep_omega)) then return true
-  if ← runTac g (← `(tactic| (simp only [sep_len] at * <;> sep_omega))) then return true
+  if relNumGoal t then
+    if ← withTheReader Core.Context
+        (fun ctx => { ctx with options := ctx.options.setBool `wordram.sepCascade false })
+        (runTac g (← `(tactic| sep_assumption))) then return true
+  if t.containsConst (· == ``List.length) then
+    if ← runTac g (← `(tactic| (simp only [sep_len] at * <;> sep_omega))) then return true
   -- equations `x = e` of the context with a variable side (such as `ρ = ρ₀` of a rule's
   -- entailment) are substituted, then the goal is tried again
-  if ← runTac g (← `(tactic| (subst_vars <;> first | assumption | sep_omega))) then return true
+  if ← substChanges g then
+    if ← runTac g (← `(tactic| (sep_subst_goal <;> first | sep_assumption | sep_omega))) then
+      return true
   -- a fact `d a₁ … aₖ` of a definition `d` (such as a relation by cases): unfolded once by its
   -- equations, then tried again
   if let some d := t.getAppFn.constName? then
@@ -579,7 +1154,7 @@ meta def trySide (g : MVarId) : TacticM Bool := do
         ((← getConstInfo d).isDefinition) then
       let id := mkIdent d
       if ← runTac g (← `(tactic| (simp only [$id:ident] <;>
-          first | assumption | sep_omega | simp [*]))) then return true
+          first | sep_assumption | sep_omega | simp [*]))) then return true
   -- a fact `∀ i < n, …` (such as `∀ j < R, u j = vals j` from `∀ j < R, u j = u' j` and
   -- `∀ j < R, u' j = vals j`): the facts of the context rewrite it, with bounds by `sep_omega`
   if t.isForall then
@@ -588,11 +1163,11 @@ meta def trySide (g : MVarId) : TacticM Bool := do
   -- `i < l.length` by `sep_omega`), then the goal is tried again
   if t.containsConst (· == ``Function.update) then
     if ← runTac g (← `(tactic| (sep_update <;>
-        first | assumption | sep_omega | (simp only [sep_len] at * <;> sep_omega) | simp [*]))) then
+        first | sep_assumption | sep_omega | (simp only [sep_len] at * <;> sep_omega) | simp [*]))) then
       return true
   if t.containsConst (· == ``List.getD) then
     if ← runTac g (← `(tactic| (simp (disch := sep_omega) only [List.getD_eq_getElem] <;>
-        first | rfl | assumption | sep_omega | simp [*]))) then
+        first | rfl | sep_assumption | sep_omega | simp [*]))) then
       return true
   let eqTy? : Option Lean.Expr :=
     if let some (α, _, _) := t.eq? then some α
@@ -621,10 +1196,16 @@ meta def trySide (g : MVarId) : TacticM Bool := do
   if ← polySide g then return true
   unless order do return false
   if ← runTac g (← `(tactic| wram_fit_core)) then return true
-  -- `nlinarith` only where a product of two unknowns makes `omega` incomplete: on the other
+  -- `wr_nlinarith` only where a product of two unknowns makes `omega` incomplete: on the other
   -- goals that are left it spends its whole budget and fails
   unless hasVarProduct t do return false
-  runTac g (← `(tactic| nlinarith))
+  runTac g (← `(tactic| wr_nlinarith))
+
+/-- Run `trySideCore` with `wordram.sepCascade` enabled. -/
+meta def trySide (g : MVarId) : TacticM Bool :=
+  withTheReader Core.Context
+    (fun ctx => { ctx with options := ctx.options.setBool `wordram.sepCascade true })
+    (trySideCore g)
 
 end SepImpl
 

@@ -43,11 +43,11 @@ theorem limb_shr (V n b i : ℕ) (hb : 0 < b) :
     Nat.testBit_or, Nat.testBit_shiftLeft]
   by_cases hu : u < b
   · by_cases hru : n % b + u < b
-    · have hidx : n + (u + b * i) = n % b + u + (b * i + b * (n / b)) := by omega
-      simp [hu, hru, hidx, show ¬ b - n % b ≤ u by omega]
-    · have hidx : n + (u + b * i) = u - (b - n % b) + (b * i + b * (n / b) + b) := by omega
-      simp [hu, hru, hidx, show b - n % b ≤ u by omega, show u - (b - n % b) < b by omega]
-  · simp [hu, show ¬ n % b + u < b by omega]
+    · have hidx : n + (u + b * i) = n % b + u + (b * i + b * (n / b)) := by wr_omega
+      simp [hu, hru, hidx, show ¬ b - n % b ≤ u by wr_omega]
+    · have hidx : n + (u + b * i) = u - (b - n % b) + (b * i + b * (n / b) + b) := by wr_omega
+      simp [hu, hru, hidx, show b - n % b ≤ u by wr_omega, show u - (b - n % b) < b by wr_omega]
+  · simp [hu, show ¬ n % b + u < b by wr_omega]
 
 /-- Limb `i` of `V <<< n`, from the limbs `i - n / b` and `i - n / b - 1` of `V` (zero when
 `i < n / b`). -/
@@ -62,33 +62,33 @@ theorem limb_shl (V n b i : ℕ) (hb : 0 < b) :
     Nat.testBit_or, Nat.testBit_shiftLeft]
   by_cases hu : u < b
   · rcases Nat.lt_trichotomy (n / b) i with hq | hq | hq
-    · obtain ⟨j, rfl⟩ : ∃ j, i = n / b + j + 1 := ⟨i - n / b - 1, by omega⟩
+    · obtain ⟨j, rfl⟩ : ∃ j, i = n / b + j + 1 := ⟨i - n / b - 1, by wr_omega⟩
       have e1 : b * (n / b + j + 1) = b * (n / b) + b * j + b := by ring
-      have e2 : n / b + j + 1 - n / b = j + 1 := by omega
+      have e2 : n / b + j + 1 - n / b = j + 1 := by wr_omega
       have e3 : b * (j + 1) = b * j + b := by ring
-      rw [e1, e2, e3, show j + 1 - 1 = j by omega]
-      simp only [show n / b ≤ n / b + j + 1 by omega, show n / b < n / b + j + 1 by omega,
+      rw [e1, e2, e3, show j + 1 - 1 = j by wr_omega]
+      simp only [show n / b ≤ n / b + j + 1 by wr_omega, show n / b < n / b + j + 1 by wr_omega,
         ite_true, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
       by_cases hru : n % b ≤ u
-      · have hidx : u + (b * (n / b) + b * j + b) - n = u - n % b + (b * j + b) := by omega
-        simp [hu, hru, hidx, show n ≤ u + (b * (n / b) + b * j + b) by omega,
-          show u - n % b < b by omega, show ¬ b - n % b + u < b by omega]
-      · have hidx : u + (b * (n / b) + b * j + b) - n = b - n % b + u + b * j := by omega
-        simp [hu, hru, hidx, show n ≤ u + (b * (n / b) + b * j + b) by omega,
-          show b - n % b + u < b by omega]
+      · have hidx : u + (b * (n / b) + b * j + b) - n = u - n % b + (b * j + b) := by wr_omega
+        simp [hu, hru, hidx, show n ≤ u + (b * (n / b) + b * j + b) by wr_omega,
+          show u - n % b < b by wr_omega, show ¬ b - n % b + u < b by wr_omega]
+      · have hidx : u + (b * (n / b) + b * j + b) - n = b - n % b + u + b * j := by wr_omega
+        simp [hu, hru, hidx, show n ≤ u + (b * (n / b) + b * j + b) by wr_omega,
+          show b - n % b + u < b by wr_omega]
     · subst hq
       simp only [le_refl, lt_irrefl, ite_true, ite_false, Nat.sub_self, Nat.mul_zero, pow_zero,
         Nat.div_one, Nat.zero_testBit, Bool.or_false, Nat.testBit_mod_two_pow]
       by_cases hru : n % b ≤ u
-      · have hidx : u + b * (n / b) - n = u - n % b := by omega
-        simp [hu, hru, hidx, show n ≤ u + b * (n / b) by omega, show u - n % b < b by omega]
-      · simp [hru, show ¬ n ≤ u + b * (n / b) by omega]
+      · have hidx : u + b * (n / b) - n = u - n % b := by wr_omega
+        simp [hu, hru, hidx, show n ≤ u + b * (n / b) by wr_omega, show u - n % b < b by wr_omega]
+      · simp [hru, show ¬ n ≤ u + b * (n / b) by wr_omega]
     · have : b * (i + 1) ≤ b * (n / b) := Nat.mul_le_mul_left _ hq
       have e : b * (i + 1) = b * i + b := by ring
-      simp [show ¬ n / b ≤ i by omega, show ¬ n / b < i by omega,
-        show ¬ n ≤ u + b * i by omega]
+      simp [show ¬ n / b ≤ i by wr_omega, show ¬ n / b < i by wr_omega,
+        show ¬ n ≤ u + b * i by wr_omega]
   · simp only [hu, decide_false, Bool.false_and, Bool.false_or]
-    split_ifs <;> simp [Nat.testBit_mod_two_pow, show ¬ b - n % b + u < b by omega]
+    split_ifs <;> simp [Nat.testBit_mod_two_pow, show ¬ b - n % b + u < b by wr_omega]
 
 wram_def limbsShr (pa, pc, k, n, b) {
   B := 1 <<< b
@@ -131,19 +131,19 @@ theorem limbsShr_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = som
     [Assn.list pa xs, Assn.list pc (toLimbs b i (Nat.ofDigits (2 ^ b) xs >>> n) ++ zs.drop i)]⟩)
     with ⟨t₁, t₂⟩
   · have hs := set_toLimbs (b := b) (V := Nat.ofDigits (2 ^ b) xs >>> n) (zs := zs) (i := i)
-      (by omega)
-    rw [limb_shr _ _ _ _ (by omega), ← getD_eq_limb h_1, ← getD_eq_limb h_1] at hs
+      (by wr_omega)
+    rw [limb_shr _ _ _ _ (by wr_omega), ← getD_eq_limb h_1, ← getD_eq_limb h_1] at hs
     by_cases c₁ : n / b < xs.length - i
-    · rw [List.getD_eq_getElem xs 0 (show i + n / b < xs.length by omega)] at hs
+    · rw [List.getD_eq_getElem xs 0 (show i + n / b < xs.length by wr_omega)] at hs
       by_cases c₂ : n / b < xs.length - i - 1
-      · rw [List.getD_eq_getElem xs 0 (show i + n / b + 1 < xs.length by omega)] at hs
-        have hw := shl_lt (h_1 _ (List.getElem_mem (show i + n / b + 1 < xs.length by omega)))
+      · rw [List.getD_eq_getElem xs 0 (show i + n / b + 1 < xs.length by wr_omega)] at hs
+        have hw := shl_lt (h_1 _ (List.getElem_mem (show i + n / b + 1 < xs.length by wr_omega)))
           (Nat.sub_le b (n % b)) h_3
         sep_run
-      · rw [List.getD_eq_default xs 0 (show xs.length ≤ i + n / b + 1 by omega)] at hs
+      · rw [List.getD_eq_default xs 0 (show xs.length ≤ i + n / b + 1 by wr_omega)] at hs
         sep_run
-    · rw [List.getD_eq_default xs 0 (show xs.length ≤ i + n / b by omega),
-        List.getD_eq_default xs 0 (show xs.length ≤ i + n / b + 1 by omega)] at hs
+    · rw [List.getD_eq_default xs 0 (show xs.length ≤ i + n / b by wr_omega),
+        List.getD_eq_default xs 0 (show xs.length ≤ i + n / b + 1 by wr_omega)] at hs
       sep_run
   · have hl := toLimbs_append_drop (b := b) (V := Nat.ofDigits (2 ^ b) xs >>> n) (zs := zs) h
     have hv := ofDigits_toLimbs b xs.length (Nat.ofDigits (2 ^ b) xs >>> n)
@@ -185,7 +185,7 @@ theorem limbsShl_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = som
   sep_enter ⟨b, xs, n, zs⟩
   have h2b := two_le_pow h_2
   have h2bw := pow_lt_pow_w h_2 h_3
-  have hr : n % b ≤ b := Nat.le_of_lt (Nat.mod_lt n (by omega))
+  have hr : n % b ≤ b := Nat.le_of_lt (Nat.mod_lt n (by wr_omega))
   sep_step
   sep_step
   sep_step
@@ -194,8 +194,8 @@ theorem limbsShl_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = som
     [Assn.list pa xs, Assn.list pc (toLimbs b i (Nat.ofDigits (2 ^ b) xs <<< n) ++ zs.drop i)]⟩)
     with ⟨t₁, t₂⟩
   · have hs := set_toLimbs (b := b) (V := Nat.ofDigits (2 ^ b) xs <<< n) (zs := zs) (i := i)
-      (by omega)
-    rw [limb_shl _ _ _ _ (by omega)] at hs
+      (by wr_omega)
+    rw [limb_shl _ _ _ _ (by wr_omega)] at hs
     by_cases c₁ : n / b ≤ i
     · simp only [c₁, ↓reduceIte] at hs
       rw [← getD_eq_limb h_1,
@@ -208,7 +208,7 @@ theorem limbsShl_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = som
         sep_run
       · simp only [c₂, ↓reduceIte] at hs
         sep_run
-    · simp only [c₁, show ¬ n / b < i by omega, ↓reduceIte] at hs
+    · simp only [c₁, show ¬ n / b < i by wr_omega, ↓reduceIte] at hs
       sep_run
   · have hl := toLimbs_append_drop (b := b) (V := Nat.ofDigits (2 ^ b) xs <<< n) (zs := zs) h
     have hv := ofDigits_toLimbs b xs.length (Nat.ofDigits (2 ^ b) xs <<< n)
@@ -227,21 +227,21 @@ theorem lt_pow_step {A x m n : ℕ} (hA : A < 2 ^ m) :
     have hm : 2 ^ m ≤ 2 ^ n := Nat.pow_le_pow_right (by norm_num) hmn
     constructor
     · intro h
-      exact ⟨by omega, Nat.lt_of_mul_lt_mul_left (a := 2 ^ m) (by omega)⟩
+      exact ⟨by wr_omega, Nat.lt_of_mul_lt_mul_left (a := 2 ^ m) (by wr_omega)⟩
     · rintro ⟨-, h⟩
-      have := Nat.mul_le_mul_left (2 ^ m) (show x + 1 ≤ 2 ^ (n - m) by omega)
+      have := Nat.mul_le_mul_left (2 ^ m) (show x + 1 ≤ 2 ^ (n - m) by wr_omega)
       rw [Nat.mul_add, Nat.mul_one] at this
-      omega
+      wr_omega
   · have hm : 2 ^ n < 2 ^ m := Nat.pow_lt_pow_right (by norm_num) hmn
-    rw [show n - m = 0 by omega, pow_zero]
+    rw [show n - m = 0 by wr_omega, pow_zero]
     constructor
     · intro h
-      refine ⟨by omega, ?_⟩
+      refine ⟨by wr_omega, ?_⟩
       by_contra hx
-      have := Nat.le_mul_of_pos_right (2 ^ m) (show 0 < x by omega)
-      omega
+      have := Nat.le_mul_of_pos_right (2 ^ m) (show 0 < x by wr_omega)
+      wr_omega
     · rintro ⟨h, hx⟩
-      rw [show x = 0 by omega, Nat.mul_zero, Nat.add_zero]
+      rw [show x = 0 by wr_omega, Nat.mul_zero, Nat.add_zero]
       exact h
 
 wram_def limbsLtPow (pa, k, n, b) {
@@ -267,7 +267,7 @@ theorem ofDigits_take_succ_lt {b : ℕ} {xs : List ℕ} (h : Limbs b xs) {i : �
     Nat.ofDigits (2 ^ b) (xs.take (i + 1)) < 2 ^ n ↔
       Nat.ofDigits (2 ^ b) (xs.take i) < 2 ^ n ∧ xs[i] >>> (n - b * i) = 0 := by
   have hA := ofDigits_lt_pow (b := b) (xs := xs.take i) fun x hx => h x (List.mem_of_mem_take hx)
-  rw [List.length_take, Nat.min_eq_left (by omega)] at hA
+  rw [List.length_take, Nat.min_eq_left (by wr_omega)] at hA
   rw [ofDigits_take_succ _ hi, List.getD_eq_getElem _ _ hi, ← pow_mul]
   exact lt_pow_step hA
 
@@ -279,7 +279,7 @@ theorem limbsLtPow_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = s
       if Nat.ofDigits (2 ^ b) (xs.take i) < 2 ^ n then 1 else 0, i], i ≤ xs.length,
     30 * (xs.length - i) + 5, [Assn.list pa xs]⟩
   · have hz := ofDigits_take_succ_lt h hhi n
-    have hn : n - b * i - b = n - b * (i + 1) := by rw [Nat.mul_succ]; omega
+    have hn : n - b * i - b = n - b * (i + 1) := by rw [Nat.mul_succ]; wr_omega
     sep_run
   · rw [List.take_of_length_le le_rfl]
     sep_run
@@ -292,15 +292,15 @@ variable {w : ℕ} {p : Program} {f : ℕ}
 
 theorem limbsShr_meetsO (hp : p.procs[f]? = some limbsShr) :
     MeetsO w p f (limbsShrSpec w) fun x _ => x.2.1.length + 1 :=
-  MeetsO.of_meets (limbsShr_meets hp) ⟨65, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsShr_meets hp) ⟨65, fun _ => by dsimp only; wr_omega⟩
 
 theorem limbsShl_meetsO (hp : p.procs[f]? = some limbsShl) :
     MeetsO w p f (limbsShlSpec w) fun x _ => x.2.1.length + 1 :=
-  MeetsO.of_meets (limbsShl_meets hp) ⟨65, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsShl_meets hp) ⟨65, fun _ => by dsimp only; wr_omega⟩
 
 theorem limbsLtPow_meetsO (hp : p.procs[f]? = some limbsLtPow) :
     MeetsO w p f (limbsLtPowSpec w) fun x _ => x.2.1.length + 1 :=
-  MeetsO.of_meets (limbsLtPow_meets hp) ⟨40, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsLtPow_meets hp) ⟨40, fun _ => by dsimp only; wr_omega⟩
 
 end CostO
 

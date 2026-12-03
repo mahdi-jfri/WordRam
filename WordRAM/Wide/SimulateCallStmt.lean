@@ -77,9 +77,9 @@ theorem call_copy {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : 
       (.seq (.call 1 (c.base + f) [.reg 4, .reg 1, .reg 2]) (c.copyS 4 c.R 0 r))
       (simPost c w w' .normal { st₁ with regs := Function.update gst.regs r o₁.value } F rt hp m
         (c.N * c.L + S₁)) := by
-  have hRN : c.R < c.N := by have := hc.R_N; omega
-  have hrN : r < c.N := by omega
-  have hL := L_lt hF (by omega)
+  have hRN : c.R < c.N := by have := hc.R_N; wr_omega
+  have hrN : r < c.N := by wr_omega
+  have hL := L_lt hF (by wr_omega)
   obtain ⟨hR1, hR2, -⟩ := slot_bounds hF' hRN
   obtain ⟨hr1, hr2, -⟩ := slot_bounds hF hrN
   have hproc' := proc_sim (ω := ω) hc hk hF' hbody
@@ -130,8 +130,8 @@ theorem call_copy {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : 
         · refine Assn.pure_mul_le.mpr fun ⟨ho, hρ⟩ => ?_
           subst ho
           have hupd := update_facts (r := r) (v := vals' c.R) hu hub (hb' c.R hRN)
-          refine le_simPostR (Function.update u r (vals' c.R)) g' (show hp ≤ v by omega)
-            (show v ≤ hp + (c.N * c.L + S₁) by omega)
+          refine le_simPostR (Function.update u r (vals' c.R)) g' (show hp ≤ v by wr_omega)
+            (show v ≤ hp + (c.N * c.L + S₁) by wr_omega)
             (by rw [hρ 0 (by decide), e0]) (by rw [hρ 2 (by decide), e2])
             (by show ρ 1 = v; rw [hρ 1 (by decide), e1]) (by rw [← hR']; exact hupd.1) hupd.2
             hg' trivial ?_
@@ -141,7 +141,7 @@ theorem call_copy {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : 
         sep_entail
     · -- the post of the call, in the form above
       simp only [procPost]
-      rw [show hp + c.N * c.L + (m - c.N * c.L) - v = hp + m - v by omega]
+      rw [show hp + c.N * c.L + (m - c.N * c.L) - v = hp + m - v by wr_omega]
       simp only [argsSize, Expr.size]
       sep_entail
   · -- the call does not return
@@ -174,7 +174,7 @@ theorem argsCode_callsIn (c : Cfg) :
       argsCode_callsIn c (i + 1) as⟩
 
 theorem Expr.one_le_size : ∀ e : Expr, 1 ≤ e.size := by
-  intro e; cases e <;> simp only [Expr.size] <;> omega
+  intro e; cases e <;> simp only [Expr.size] <;> wr_omega
 
 theorem argsCost_le (c : Cfg) (A : ℕ) :
     ∀ args : List Expr, argsCost c A args ≤ 1 + KS c A * argsSize args
@@ -187,14 +187,14 @@ theorem argsCost_le (c : Cfg) (A : ℕ) :
     have h2 : KS c A * a.size = KE c A * a.size + (50 * c.D + 40 * c.L + 100) * a.size := by
       simp only [KS]; ring
     simp only [argsCost, argsSize, Nat.mul_add]
-    omega
+    wr_omega
 
 theorem credits_int_le_gc_mul {a : ℤ} {b : ℕ} (hab : (b : ℤ) ≤ a) {X Y : Assn}
     (hXY : X ≤ Y * Assn.gc) : $ a * X ≤ $ (b : ℤ) * Y * Assn.gc := by
-  obtain ⟨d, hd⟩ : ∃ d : ℕ, a = b + d := ⟨(a - b).toNat, by omega⟩
+  obtain ⟨d, hd⟩ : ∃ d : ℕ, a = b + d := ⟨(a - b).toNat, by wr_omega⟩
   subst hd
   rw [← Nat.cast_add]
-  exact credits_le_gc_mul (by omega) hXY
+  exact credits_le_gc_mul (by wr_omega) hXY
 
 theorem sim_call {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k : ℕ}
     (hc : c.Ok w w' p A) (hk : c.OkPos w p) (hQ : GuestOk c Q p)
@@ -212,13 +212,13 @@ theorem sim_call {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
   simp only [stmtDepth] at hN
   obtain ⟨vs, body, o₁, st₁, c₁, hvs, hbody, h₁, rfl, rfl, rfl⟩ := runs_call_iff.mp hrun
   obtain ⟨hproc, hbR, hbN⟩ := hQ f body hbody
-  have hRN : c.R < c.N := by have := hc.R_N; omega
-  have hL := L_lt hF (by omega)
+  have hRN : c.R < c.N := by have := hc.R_N; wr_omega
+  have hL := L_lt hF (by wr_omega)
   -- the space
   have hSp : Sp c * (argsSize args + c₁ + 1) = Sp c * (argsSize args) + Sp c * c₁ +
       (c.N * c.L + c.D * (c.L + 2 ^ c.h)) := by simp only [Sp]; ring
-  have hNL : c.N * c.L ≤ m := by omega
-  have hF' : hp + c.N * c.L < 2 ^ w := by omega
+  have hNL : c.N * c.L ≤ m := by wr_omega
+  have hF' : hp + c.N * c.L < 2 ^ w := by wr_omega
   -- the callee
   have hvs' := evalArgs_lt hgw.1 hgw.2 hvs
   have hvb : ∀ j, vs.getD j 0 < 2 ^ w' := fun j => by
@@ -227,8 +227,8 @@ theorem sim_call {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
     | none => simp
     | some x => simpa using hvs' x (List.mem_of_getElem? hj)
   have hgw0 := wordsOk_startState (pos := gst.pos) hvs' hgw.2
-  have hb := ih c₁ (by omega) body (startState vs gst.mem gst.pos) o₁ st₁ h₁ hgw0 hd hbR hbN hp rt
-    (hp + c.N * c.L) (m - c.N * c.L) hF' hrt (by omega) (by omega) (by omega)
+  have hb := ih c₁ (by wr_omega) body (startState vs gst.mem gst.pos) o₁ st₁ h₁ hgw0 hd hbR hbN hp rt
+    (hp + c.N * c.L) (m - c.N * c.L) hF' hrt (by wr_omega) (by wr_omega) (by wr_omega)
   -- the host code
   refine TriPos.of_std_family fun ρ₀ n₀ ⟨h0, h1, h2, hn⟩ => ?_
   subst hn
@@ -237,20 +237,20 @@ theorem sim_call {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
   refine TriPos.seq_std (TriPos.std_of_tri (Tri.assign (r := 4) (EvalsTo.reg 1))
     (keepsPosS_simple trivial trivial) _) ?_
   have hfit : BinOp.add.eval (Function.update ρ₀ 4 (ρ₀ 1) 1) (c.N * c.L) < 2 ^ w := by
-    simp only [BinOp.eval, Function.update_of_ne (show (1 : ℕ) ≠ 4 by decide), h1]; omega
+    simp only [BinOp.eval, Function.update_of_ne (show (1 : ℕ) ≠ 4 by decide), h1]; wr_omega
   refine TriPos.seq_std (TriPos.std_of_tri (Tri.assign (r := 1)
-    (EvalsTo.bin (EvalsTo.reg 1) (EvalsTo.const (by omega)) hfit))
+    (EvalsTo.bin (EvalsTo.reg 1) (EvalsTo.const (by wr_omega)) hfit))
     (keepsPosS_simple trivial trivial) _) ?_
-  set ρ₂ := Function.update (Function.update ρ₀ 4 (ρ₀ 1)) 1
+  wr_set ρ₂ := Function.update (Function.update ρ₀ 4 (ρ₀ 1)) 1
     (BinOp.add.eval (Function.update ρ₀ 4 (ρ₀ 1) 1) (c.N * c.L)) with hρ₂
   have e0 : ρ₂ 0 = F := by simp [hρ₂, h0]
   have e1 : ρ₂ 1 = hp + c.N * c.L := by simp [hρ₂, BinOp.eval, h1]
   have e2 : ρ₂ 2 = rt := by simp [hρ₂, h2]
   have e4 : ρ₂ 4 = hp := by simp [hρ₂, h1]
-  set Rc := 1 + (4 + (17 * c.L + 18)) + (KS c A * c₁ + (14 * c.L + 30)) with hRc
+  wr_set Rc := 1 + (4 + (17 * c.L + 18)) + (KS c A * c₁ + (14 * c.L + 30)) with hRc
   have hargs := argsCode_triR hc hgw hg (ρ₀ := ρ₂) e0 e2 e4 hF hF'
     (Assn.free (hp + c.N * c.L) (m - c.N * c.L) * $ (Rc : ℤ)) args 0 vs vals (fun _ => 0) hvs
-    (by omega) (by omega) (by omega) hregs hbv (fun _ _ => Nat.two_pow_pos _)
+    (by wr_omega) (by wr_omega) (by wr_omega) hregs hbv (fun _ _ => Nat.two_pow_pos _)
   have hkeep : KeepsPosS w p (c.argsCode 0 args) :=
     keepsPosS_of (argsCode_noRand c 0 args) (argsCode_callsIn c 0 args) hk.keeps
   refine (TriPos.seq (TriPos.of_tri (ω := ω) hargs hkeep (hostPos c w w' gst.pos)) ?_ ?_).conseq
@@ -265,11 +265,11 @@ theorem sim_call {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
           (wides c.L c.h F c.N u * wides c.L c.h hp c.N (fun j => vs.getD j 0) *
             trie c.L c.h c.D rt g * Assn.free (hp + c.N * c.L) (m - c.N * c.L))))
         fun u => TriPos.pure_pre fun ⟨hu1, hu2, _⟩ => ?_).mono_pre fun n ρ => ?_
-    · refine (call_copy hc hk hproc hF hF' (by omega) hNL hb
+    · refine (call_copy hc hk hproc hF hF' (by wr_omega) hNL hb
         (by rw [hρ3 0 (by decide), e0]) (by rw [hρ3 1 (by decide), e1])
         (by rw [hρ3 2 (by decide), e2]) (by rw [hρ3 4 (by decide), e4])
         (fun j hj => by rw [hu1 j hj, hregs j hj]) hu2 (fun j _ => hvb j) hg).mono_post
-        fun o n ρ => simPost_mono le_rfl (by omega) rfl
+        fun o n ρ => simPost_mono le_rfl (by wr_omega) rfl
     · simp only [putArgs_zero]
       sep_entail
   · -- the arguments do not return
@@ -282,11 +282,11 @@ theorem sim_call {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
     have hfree : Assn.free hp m = wides c.L c.h hp c.N (fun _ => 0) *
         Assn.free (hp + c.N * c.L) (m - c.N * c.L) := by
       rw [← free_eq_wides, ← Assn.free_add']
-      congr 1; omega
+      congr 1; wr_omega
     rw [pure_of hn, pure_of (show ∀ r, r ≠ 3 → ρ r = ρ₂ r from fun r _ => by rw [hρ]), one_mul,
       one_mul, hfree]
     have hAC := argsCost_le c A args
-    have hKS : 31 * c.L + 70 ≤ KS c A := by simp only [KS, KE]; omega
+    have hKS : 31 * c.L + 70 ≤ KS c A := by simp only [KS, KE]; wr_omega
     have hKk : KS c A * (argsSize args + c₁ + 1) = KS c A * argsSize args + KS c A * c₁ +
         KS c A := by ring
     rw [show ($ 1 * ($ ((argsCost c A args : ℕ) : ℤ) * (wides c.L c.h F c.N vals *
@@ -297,11 +297,11 @@ theorem sim_call {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A k
         Assn.free (hp + c.N * c.L) (m - c.N * c.L))) by
       simp only [credits_nat_add, Nat.cast_one]; ac_rfl]
     refine credits_int_le_gc_mul ?_ (Assn.le_mul_gc _)
-    have hle : 1 + argsCost c A args + Rc + 8 ≤ KS c A * (argsSize args + c₁ + 1) := by omega
+    have hle : 1 + argsCost c A args + Rc + 8 ≤ KS c A * (argsSize args + c₁ + 1) := by wr_omega
     simp only [Expr.size]
     generalize KS c A * (argsSize args + c₁ + 1) = K at hle ⊢
     generalize 1 + argsCost c A args + Rc = X at hle ⊢
-    omega
+    wr_omega
 
 /-! ### Every statement -/
 
@@ -313,7 +313,7 @@ theorem stmt_sim {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A :
   induction k using Nat.strong_induction_on with
   | _ k ih =>
   intro s gst o gst' hrun hgw hd hR hN F rt hp m hF hrt hhp hm hSm
-  have hSp1 : c.D * (c.L + 2 ^ c.h) ≤ Sp c := by simp only [Sp]; omega
+  have hSp1 : c.D * (c.L + 2 ^ c.h) ≤ Sp c := by simp only [Sp]; wr_omega
   cases s with
   | nop =>
     obtain ⟨rfl, rfl, rfl⟩ := runs_nop_iff.mp hrun
@@ -324,13 +324,13 @@ theorem stmt_sim {c : Cfg} {w w' : ℕ} {p Q : Program} {ω : ℕ → Bool} {A :
   | store a e =>
     obtain ⟨x, v, ha, he, rfl, rfl, rfl⟩ := runs_store_iff.mp hrun
     exact sim_store hc hk hLB hgw ha he hR hN hF hrt hhp hm
-      (le_trans hSp1 (Nat.le_mul_of_pos_right _ (by omega))) hSm
+      (le_trans hSp1 (Nat.le_mul_of_pos_right _ (by wr_omega))) hSm
   | ret e =>
     obtain ⟨v, he, rfl, rfl, rfl⟩ := runs_ret_iff.mp hrun
     exact sim_ret hc hk hgw he hR hN hF
   | rand r =>
     obtain ⟨rfl, rfl, rfl⟩ := runs_rand_iff.mp hrun
-    exact sim_rand hc hW hR (by have := hc.R_N; omega) hd hF
+    exact sim_rand hc hW hR (by have := hc.R_N; wr_omega) hd hF
   | seq s t => exact sim_seq ih s t gst o gst' hrun hgw hd hR hN F rt hp m hF hrt hhp hm hSm
   | cond e s t =>
     exact sim_cond hc hk ih e s t gst o gst' hrun hgw hd hR hN F rt hp m hF hrt hhp hm hSm

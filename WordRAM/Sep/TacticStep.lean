@@ -68,6 +68,24 @@ theorem EvalsTo.load_cell {w : ℕ} {ρ : Regs} {pre post : List Assn} {A : Assn
     EvalsTo w ρ (pre ++ A :: post).prod (.load a) v :=
   ha.load hA.prod_le
 
+theorem argRegs_cons_zero (a : ℕ) (l : List ℕ) : argRegs (a :: l) 0 = a := rfl
+
+theorem argRegs_cons_succ (a : ℕ) (l : List ℕ) (i : ℕ) :
+    argRegs (a :: l) (i + 1) = argRegs l i := rfl
+
+theorem argRegs_nil (i : ℕ) : argRegs [] i = 0 := rfl
+
+/-- A register holds a word, with its value given by an equation. -/
+theorem reg_word_eq {w : ℕ} {l : List ℕ} (hl : ∀ v ∈ l, v < 2 ^ w) {i x : ℕ}
+    (hi : i < l.length) (h : argRegs l i = x) : x < 2 ^ w := by
+  subst h
+  rw [argRegs, List.getD_eq_getElem _ _ hi]
+  exact hl _ (List.getElem_mem hi)
+
+/-- A register read, with the value of the register given by an equation. -/
+theorem EvalsTo.reg_eq {w : ℕ} {ρ : Regs} {H : Assn} {r v : ℕ} (h : ρ r = v) :
+    EvalsTo w ρ H (.reg r) v := h ▸ EvalsTo.reg r
+
 namespace SepFit
 
 variable {w x : ℕ}
@@ -82,16 +100,16 @@ theorem or {y : ℕ} (hx : x < 2 ^ w) (hy : y < 2 ^ w) : x ||| y < 2 ^ w := Nat.
 theorem xor {y : ℕ} (hx : x < 2 ^ w) (hy : y < 2 ^ w) : x ^^^ y < 2 ^ w :=
   Nat.xor_lt_two_pow hx hy
 theorem lt (x y : ℕ) (hw : 1 < 2 ^ w) : (if x < y then 1 else 0) < 2 ^ w := by
-  split_ifs <;> omega
+  split_ifs <;> wr_omega
 theorem eq (x y : ℕ) (hw : 1 < 2 ^ w) : (if x = y then 1 else 0) < 2 ^ w := by
-  split_ifs <;> omega
+  split_ifs <;> wr_omega
 
 end SepFit
 
 /-- The value of a test `x < y`. -/
 theorem test_lt_ne (x y : ℕ) : (if x < y then 1 else 0) ≠ 0 ↔ x < y := by split_ifs <;> simp_all
 theorem test_lt_eq (x y : ℕ) : (if x < y then 1 else 0) = 0 ↔ y ≤ x := by
-  by_cases h : x < y <;> simp [h]; omega
+  by_cases h : x < y <;> simp [h]; wr_omega
 theorem test_eq_ne (x y : ℕ) : (if x = y then 1 else 0) ≠ 0 ↔ x = y := by split_ifs <;> simp_all
 theorem test_eq_eq (x y : ℕ) : (if x = y then 1 else 0) = 0 ↔ x ≠ y := by split_ifs <;> simp_all
 
@@ -262,7 +280,8 @@ meta partial def tidySE (g : MVarId) : TacticM MVarId := g.withContext do
     | some hs => atomsLit (← hs.mapM fun A => clean A)
     | none => pure G.Hs
   let G' := { G with l, Hs }
-  let g ← if l == G.l && Hs == G.Hs then pure g else g.replaceTargetDefEq G'.expr
+  let same := l == G.l && Hs == G.Hs
+  let g ← if same then pure g else g.replaceTargetDefEq G'.expr
   match ← poolCanon? G'.c with
   | some (c', pf) =>
     let find ← applyWith g ``SE.pool_eq [(`c', c')]
@@ -470,7 +489,7 @@ meta def solveAddr (a lhs rhs : Lean.Expr) : TacticM Bool := do
 /-- Try the cell lemma `lem` on the atom `A` and the address `x`: the contents, the atom after a
 store, and the proof `CellAt A x v upd`. -/
 meta def tryCell (lem : Name) (A x : Lean.Expr) (useOmega : Bool)
-    (failed : Option (IO.Ref (Array Lean.Expr)) := none) :
+    (failed : Option (IO.Ref (Array Lean.Expr)) := none) (reached : Option (IO.Ref Bool) := none) :
     TacticM (Option (Lean.Expr × Lean.Expr × Lean.Expr)) := do
   let s ← saveState
   try
@@ -478,8 +497,14 @@ meta def tryCell (lem : Name) (A x : Lean.Expr) (useOmega : Bool)
     let (args, bis, concl) ← forallMetaTelescopeReducing (← inferType c)
     unless concl.isAppOfArity ``CellAt 4 do throwError "no"
     let ca := concl.getAppArgs
-    unless ← isDefEq ca[0]! A do throwError "no"
+    -- a lemma whose atom does not unify with `A` (in this declaration) is not tried again
+    let key := mixHash (hash ((← Term.getDeclName?).getD .anonymous)) (mixHash (hash lem) (hash A))
+    if (← FastOmega.cellFails.get).contains key then throwError "no"
+    unless ← isDefEq ca[0]! A do
+      FastOmega.cellFails.modify (·.insert key)
+      throwError "no"
     unless ← isDefEq ca[1]! x do throwError "no"
+    if let some r := reached then r.set true
     let mut others := #[]
     for a in args, bi in bis do
       unless bi.isExplicit do continue
@@ -515,11 +540,17 @@ meta def tryCell (lem : Name) (A x : Lean.Expr) (useOmega : Bool)
 meta def findCell (atoms : List Lean.Expr) (x : Lean.Expr)
     (failed : Option (IO.Ref (Array Lean.Expr)) := none) : TacticM (Option Cell) := do
   let lems ← labelled `sep_cell
-  for useOmega in [false, true] do
-    for i in [:atoms.length] do
-      for lem in lems do
-        if let some (v, upd, pf) ← tryCell lem atoms[i]! x useOmega failed then
-          return some { idx := i, A := atoms[i]!, x, v, upd, pf }
+  -- the second pass, with `omega`, retries only the pairs whose atom and address matched
+  let mut retry : Array (Nat × Name) := #[]
+  for i in [:atoms.length] do
+    for lem in lems do
+      let r ← IO.mkRef false
+      if let some (v, upd, pf) ← tryCell lem atoms[i]! x false failed r then
+        return some { idx := i, A := atoms[i]!, x, v, upd, pf }
+      if ← r.get then retry := retry.push (i, lem)
+  for (i, lem) in retry do
+    if let some (v, upd, pf) ← tryCell lem atoms[i]! x true failed then
+      return some { idx := i, A := atoms[i]!, x, v, upd, pf }
   return none
 
 /-! ### Values of expressions -/
@@ -616,10 +647,40 @@ meta def binFit (ctx : ECtx) (op : Lean.Expr) (a b : Val) (v : Lean.Expr) : Step
   | ``BinOp.eq => mkAppM ``SepFit.eq #[a.v, b.v, ← hwProof ctx.w]
   | _ => side (← wordLt ctx.w v)
 
+/-- A proof of `argRegs l i = v` when `l` is a list literal whose entry `i` is `v` (`0` past
+its end), from the lemmas of `argRegs` on `::` and `[]`. The kernel checks it without
+comparing `argRegs l i` with `v`, which can be slow: to compare them it may unfold a
+definition in `v`, and then compute with large numerals. -/
+meta def argRegsEq? (rho : Lean.Expr) (i : ℕ) : MetaM (Option Lean.Expr) := do
+  unless rho.isAppOfArity ``argRegs 1 do return none
+  let l ← instantiateMVars rho.appArg!
+  -- `tails[k]` is the list from entry `k`
+  let mut tails : Array Lean.Expr := #[]
+  let mut t := l
+  while tails.size < i && t.isAppOfArity ``List.cons 3 do
+    tails := tails.push t
+    t := t.appArg!
+  let k := tails.size
+  let natTy := mkConst ``Nat
+  let regsAt (l : Lean.Expr) (j : ℕ) := mkApp2 (mkConst ``argRegs) l (mkNatLit j)
+  let (v, base) ← if k == i && t.isAppOfArity ``List.cons 3 then
+      pure (t.getArg! 1, mkApp2 (mkConst ``argRegs_cons_zero) (t.getArg! 1) t.appArg!)
+    else if t.isAppOfArity ``List.nil 1 then
+      pure (mkNatLit 0, mkApp (mkConst ``argRegs_nil) (mkNatLit (i - k)))
+    else return none
+  let mut pf := base
+  for j' in [:k] do
+    let j := k - 1 - j'
+    let tj := tails[j]!
+    let step := mkApp3 (mkConst ``argRegs_cons_succ) (tj.getArg! 1) tj.appArg! (mkNatLit (i - j - 1))
+    pf := mkApp6 (mkConst ``Eq.trans [levelOne]) natTy (regsAt tj (i - j)) (regsAt tj.appArg! (i - j - 1))
+      v step pf
+  return some pf
+
 /-- The value of an expression, with a proof `EvalsTo w ρ Hs.prod e v`. -/
 meta partial def evalE (ctx : ECtx) (e : Lean.Expr) : StepM Val := do
   let e ← whnfHead isExprHead e
-  let H ← mkAppM ``List.prod #[ctx.Hs]
+  let H ← assnProd ctx.Hs
   let ty (v : Lean.Expr) : MetaM Lean.Expr := mkAppM ``EvalsTo #[ctx.w, ctx.rho, H, e, v]
   match e.getAppFnArgs with
   | (``WordRAM.Expr.const, #[k]) =>
@@ -630,6 +691,8 @@ meta partial def evalE (ctx : ECtx) (e : Lean.Expr) : StepM Val := do
     return { v := k, pf, fit }
   | (``WordRAM.Expr.reg, #[r]) =>
     let (v, fit) ← regVal ctx r
+    if let some h ← argRegsEq? ctx.rho (← natOf r) then
+      return { v, pf := mkAppN (mkConst ``EvalsTo.reg_eq) #[ctx.w, ctx.rho, H, r, v, h], fit }
     let pf ← mkAppOptM ``EvalsTo.reg #[ctx.w, ctx.rho, H, r]
     return { v, pf := ← mkExpectedTypeHint pf (← ty v), fit }
   | (``WordRAM.Expr.load, #[a]) =>
@@ -652,7 +715,7 @@ meta partial def evalE (ctx : ECtx) (e : Lean.Expr) : StepM Val := do
 
 /-- The values of a list of arguments, with a proof `EvalsArgs w ρ Hs.prod args vs`. -/
 meta def evalArgsE (ctx : ECtx) (args : List Lean.Expr) : StepM (Lean.Expr × Lean.Expr) := do
-  let H ← mkAppM ``List.prod #[ctx.Hs]
+  let H ← assnProd ctx.Hs
   let vals ← args.mapM (evalE ctx)
   let mut pf ← mkAppOptM ``EvalsArgs.nil #[ctx.w, ctx.rho, H]
   let exprTy := mkConst ``WordRAM.Expr
@@ -672,39 +735,34 @@ structure Prep where
   /-- The facts that hold only for this step. -/
   tmp : Array FVarId
 
-/-- Split a fact into its conjuncts, as new hypotheses; a conjunct `l ≠ [] → P` becomes
-`0 < l.length → P`. The result: the goal and the new hypotheses. -/
-meta partial def splitFact (g : MVarId) (pf : Lean.Expr) : MetaM (MVarId × Array FVarId) :=
-  g.withContext do
+/-- The conjuncts of the fact `pf`, as hypotheses; a conjunct `l ≠ [] → P` becomes
+`0 < l.length → P`. -/
+meta partial def splitFactHyps (pf : Lean.Expr) (acc : Array Hypothesis) :
+    MetaM (Array Hypothesis) := do
   let ty ← instantiateMVars (← inferType pf)
-  if let some (_, _) := ty.and? then
-    let (g, a) ← splitFact g (← mkAppM ``And.left #[pf])
-    let (g, b) ← g.withContext do splitFact g (← mkAppM ``And.right #[pf])
-    return (g, a ++ b)
-  let pf ← do
-    if let .forallE _ hTy _ _ := ty then
-      if !ty.isArrow then pure pf
-      else if hTy.isAppOfArity ``Ne 3 && (hTy.getArg! 2).isAppOfArity ``List.nil 1 then
-        try mkAppM ``imp_of_ne_nil #[pf] catch _ => pure pf
-      else pure pf
-    else pure pf
-  let (f, g) ← (← g.assert `hatom (← inferType pf) pf).intro1
-  return (g, #[f])
+  if let some (a, b) := ty.and? then
+    let acc ← splitFactHyps (mkApp3 (mkConst ``And.left) a b pf) acc
+    return ← splitFactHyps (mkApp3 (mkConst ``And.right) a b pf) acc
+  if let .forallE _ hTy _ _ := ty then
+    if ty.isArrow && hTy.isAppOfArity ``Ne 3 && (hTy.getArg! 2).isAppOfArity ``List.nil 1 then
+      if let some pf' ← try some <$> mkAppM ``imp_of_ne_nil #[pf] catch _ => pure none then
+        return acc.push { userName := `hatom, type := ← inferType pf', value := pf' }
+  return acc.push { userName := `hatom, type := ty, value := pf }
 
 /-- The word facts of the atom at index `i`, if it has an `AtomWords` instance, as hypotheses,
 from `hW : WordsOf w Hs.prod`. -/
-meta def atomFacts (g : MVarId) (w : Lean.Expr) (atoms : List Lean.Expr) (i : ℕ)
-    (hW : Lean.Expr) : MetaM (MVarId × Array FVarId) := g.withContext do
+meta def atomFactsHyps (w : Lean.Expr) (atoms : List Lean.Expr) (i : ℕ) (hW : Lean.Expr)
+    (acc : Array Hypothesis) : MetaM (Array Hypothesis) := do
   let s ← saveState
   try
     let φ ← mkFreshExprMVar (mkSort Level.zero)
     let inst ← synthInstance (← mkAppM ``AtomWords #[w, atoms[i]!, φ])
     let pf ← mkAppOptM ``WordsOf.atom #[w, ← atomsLit (atoms.take i),
       ← atomsLit (atoms.drop (i + 1)), atoms[i]!, ← instantiateMVars φ, inst, hW]
-    splitFact g pf
+    splitFactHyps pf acc
   catch _ =>
     s.restore
-    return (g, #[])
+    return acc
 
 /-- Put the word facts of a step in the context, from `hl : ∀ v ∈ l, v < 2 ^ w` and
 `hW : WordsOf w Hs.prod`: the facts `hcell`, `hval` of the cells that the step reads, the facts
@@ -713,47 +771,53 @@ numeral. The caller then clears `hW`. A statement (`prepare`) and the test of a 
 (`evalUnder`) get their facts from this one function. The result: the goal, the new
 hypotheses, and the context of evaluation. -/
 meta def addFacts (g : MVarId) (ctx0 : ECtx) (l : Lean.Expr) (cells : Array Cell)
-    (hl hW : FVarId) : MetaM (MVarId × Array FVarId × ECtx) := do
+    (hl hW : FVarId) : MetaM (MVarId × Array FVarId × ECtx) := g.withContext do
   let atoms := ctx0.atoms
   let regs := ctx0.regs.toList
-  let mut g := g
-  let mut tmp := #[]
-  let mut cells' := #[]
+  let mut hyps : Array Hypothesis := #[]
+  -- the cells: `hcell`, `hval` at `2 * k`, `2 * k + 1`
   for cell in cells do
-    let (g', fx, fv) ← g.withContext do
-      let pf ← mkAppOptM ``WordsOf.cell #[ctx0.w, ← atomsLit (atoms.take cell.idx),
-        ← atomsLit (atoms.drop (cell.idx + 1)), cell.A, cell.x, cell.v, cell.upd, mkFVar hW,
-        cell.pf]
-      let g1 ← g.assert `hval (← wordLt ctx0.w cell.v) (← mkAppM ``And.right #[pf])
-      let g2 ← g1.assert `hcell (← wordLt ctx0.w cell.x) (← mkAppM ``And.left #[pf])
-      let (fx, g3) ← g2.intro1
-      let (fv, g4) ← g3.intro1
-      pure (g4, fx, fv)
-    g := g'
-    tmp := tmp ++ #[fx, fv]
-    cells' := cells'.push { cell with fitX := some (mkFVar fx), fitV := some (mkFVar fv) }
+    let pf ← mkAppOptM ``WordsOf.cell #[ctx0.w, ← atomsLit (atoms.take cell.idx),
+      ← atomsLit (atoms.drop (cell.idx + 1)), cell.A, cell.x, cell.v, cell.upd, mkFVar hW,
+      cell.pf]
+    let tx ← wordLt ctx0.w cell.x
+    let tv ← wordLt ctx0.w cell.v
+    hyps := hyps.push { userName := `hcell, type := tx, value := mkApp3 (mkConst ``And.left) tx tv pf }
+    hyps := hyps.push { userName := `hval, type := tv, value := mkApp3 (mkConst ``And.right) tx tv pf }
   -- the word facts of the atoms (instances of `AtomWords`), for the side conditions
   for i in [:atoms.length] do
-    let (g', fs) ← atomFacts g ctx0.w atoms i (mkFVar hW)
-    g := g'
-    tmp := tmp ++ fs
-  let mut fits : Array (Option Lean.Expr) := #[]
+    hyps ← atomFactsHyps ctx0.w atoms i (mkFVar hW) hyps
+  -- the registers: `fits` holds a proof, or the index of a new hypothesis
+  let mut fits : Array (Option (Sum Lean.Expr ℕ)) := #[]
   let len ← mkAppM ``List.length #[l]
+  let rho := mkApp (mkConst ``argRegs) l
   for i in [:regs.length] do
     let x := regs[i]!
     -- a register that holds `0` is a word by `0 < 2 ^ w`; other numerals by a side condition
-    if x.nat? == some 0 then fits := fits.push (some (mkApp (mkConst ``SepFit.pow_pos) ctx0.w)); continue
+    if x.nat? == some 0 then
+      fits := fits.push (some (.inl (mkApp (mkConst ``SepFit.pow_pos) ctx0.w))); continue
     if x.nat?.isSome then fits := fits.push none; continue
     if let some j := regs.take i |>.findIdx? (· == x) then
       fits := fits.push fits[j]!; continue
-    let hi ← g.withContext do mkDecideProof (← mkAppM ``LT.lt #[mkNatLit i, len])
-    let pf ← g.withContext do mkAppM ``SE.reg_word #[mkFVar hl, hi]
-    let ty ← g.withContext do wordLt ctx0.w x
-    let (f, g') ← (← g.assert `hreg ty pf).intro1
-    g := g'
-    tmp := tmp.push f
-    fits := fits.push (some (mkFVar f))
-  return (g, tmp, { ctx0 with fits := fits, cells := cells' })
+    let hi ← mkDecideProof (← mkAppM ``LT.lt #[mkNatLit i, len])
+    let ty ← wordLt ctx0.w x
+    let pf ← match ← argRegsEq? rho i with
+      | some h => pure (mkAppN (mkConst ``reg_word_eq) #[ctx0.w, l, mkFVar hl, mkNatLit i, x, hi, h])
+      | none => mkAppM ``SE.reg_word #[mkFVar hl, hi]
+    fits := fits.push (some (.inr hyps.size))
+    hyps := hyps.push { userName := `hreg, type := ty, value := pf }
+  let (fvars, g) ← g.assertHypotheses hyps
+  let mut cells' := #[]
+  let mut k := 0
+  for cell in cells do
+    let fx := mkFVar fvars[2 * k]!
+    let fv := mkFVar fvars[2 * k + 1]!
+    cells' := cells'.push { cell with fitX := some fx, fitV := some fv }
+    k := k + 1
+  let fits' := fits.map fun f => f.map fun
+    | .inl e => e
+    | .inr j => mkFVar fvars[j]!
+  return (g, fvars, { ctx0 with fits := fits', cells := cells' })
 
 /-- Prepare a step that evaluates `es`: find the cells they read (and the cell `store`, if it is
 given), and put the word facts of the registers, of these cells and of the atoms in the context

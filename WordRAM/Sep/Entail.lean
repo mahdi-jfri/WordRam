@@ -191,6 +191,8 @@ meta def tryArgs (g : MVarId) (A' A : Lean.Expr) (allowUser : Bool) : EntM (Opti
     let isNat ← isDefEq (← inferType a) natTy
     let m ← mkFreshExprSyntheticOpaqueMVar (← mkEq a' a)
     if isNat then
+      if FastOmega.natDiffConst a' a then
+        ok := false; break
       if ← runTac m.mvarId! (← `(tactic| sep_omega)) then
         eqs := eqs.push (some m); continue
       -- `Function.update f a v b`, rewritten when `sep_omega` decides `b = a`
@@ -453,7 +455,7 @@ meta def finish (g : MVarId) (c : Lean.Expr) (hs us : List Lean.Expr) (F : Lean.
   if (← instantiateMVars F).isConstOf ``Assn.gc then
     if us.isEmpty then
       let hsE ← mkListLit assnTy hs
-      let affTy ← mkAppM ``Affine #[← mkAppM ``List.prod #[hsE]]
+      let affTy ← mkAppM ``Affine #[← assnProd hsE]
       if let some _ ← (try some <$> synthInstance affTy catch _ => pure none) then
         let find ← applyWith g ``Ent.done_gc
         let hc ← premGoal (← find `hc)
@@ -470,8 +472,8 @@ meta def finish (g : MVarId) (c : Lean.Expr) (hs us : List Lean.Expr) (F : Lean.
       throwError "sep_frame: these atoms are not owned:{indentExpr (← mkListLit assnTy us)}"
     let F ← instantiateMVars F
     if F.isMVar then
-      F.mvarId!.assign (← mkAppM ``HMul.hMul #[← mkAppM ``Assn.credits #[c],
-        ← mkAppM ``List.prod #[← mkListLit assnTy hs]])
+      F.mvarId!.assign (← assnMul (← mkAppM ``Assn.credits #[c])
+        (← assnProd (← mkListLit assnTy hs)))
     let _ ← applyWith g ``Ent.done_frame
 
 /-- Whether the pure fact `φ` on the right should wait until the parts of `rest` that are not
@@ -486,9 +488,23 @@ meta def waitPure (φ : Lean.Expr) (rest : List Lean.Expr) : EntM Bool := do
     if (← reduceList? a).isSome && (← reduceList? b).isSome then return false
   rest.anyM fun X => return !((← classify X) matches .pure _)
 
+/-- Clean an `Ent` goal whose lists are written out: each part is cleaned on its own, so that the
+parts that the previous step left as they were are found among the kept results of `clean`. -/
+meta def cleanEnt (g : MVarId) : MetaM MVarId := g.withContext do
+  let t ← instantiateMVars (← g.getType)
+  let some args := entArgs? t | cleanGoal g
+  let some hs ← listLit? args[1]! | cleanGoal g
+  let some qs ← listLit? args[2]! | cleanGoal g
+  let some us ← listLit? args[3]! | cleanGoal g
+  let t' := mkAppN (mkConst ``Ent) #[← clean args[0]!, ← mkListLit assnTy (← hs.mapM (clean ·)),
+    ← mkListLit assnTy (← qs.mapM (clean ·)), ← mkListLit assnTy (← us.mapM (clean ·)),
+    ← clean args[4]!]
+  if t' == t then return g
+  g.replaceTargetDefEq t'
+
 /-- The main loop of the entailment tactic. -/
 meta partial def entLoop (g : MVarId) : EntM Unit := do
-  let g ← cleanGoal g
+  let g ← cleanEnt g
   g.withContext do
   let t ← instantiateMVars (← g.getType)
   let some args := entArgs? t | throwError "sep_entail: not an `Ent` goal{indentExpr t}"
@@ -578,13 +594,24 @@ where
         modify fun s => { s with laters := 0 }
         entLoop (← entPrem find c hs rest (us ++ [X]) F)
 
+/-- Whether `t` is `a = b`, `a < b` or `a > b` of `ℕ` or `ℤ`: an equation, which the side
+condition discharger also tries by `exact rfl`, or a strict inequality, which `rfl` does not
+prove. -/
+meta def isNumRel (t : Lean.Expr) : MetaM Bool := do
+  let ty? := if t.isAppOfArity ``Eq 3 then some (t.getArg! 0)
+    else if t.isAppOfArity ``LT.lt 4 || t.isAppOfArity ``GT.gt 4 then some (t.getArg! 0)
+    else none
+  let some ty := ty? | return false
+  return ty.isConstOf ``Nat || ty.isConstOf ``Int
+
 /-- Close the goals that waited, and collect the goals for the user. A goal for the user whose
 facts contradict each other is closed by `omega`. -/
 meta def entFinish (st : EntSt) : TacticM (List MVarId) := do
   let mut out := []
   -- a goal whose facts contradict each other (such as `0 ≠ 0`) is closed by `omega`
   for m in st.user do
-    if ← runTac m (← `(tactic| (exfalso; sep_omega))) then continue
+    if ← runTac m (← `(tactic| (exfalso; sep_omega))) then
+      continue
     out := out ++ [m]
   for m in st.postponed do
     if ← m.isAssigned then continue
@@ -595,8 +622,10 @@ meta def entFinish (st : EntSt) : TacticM (List MVarId) := do
         if ← withReducible (isDefEq a b) then
           m.assign (← mkEqRefl a)
           continue
-    -- `rfl` would guess the unknowns (`?k ≤ n` by `?k := n`)
-    if !(← instantiateMVars (← m.getType)).hasExprMVar then
+    -- `rfl` would guess the unknowns (`?k ≤ n` by `?k := n`). An equation or a strict
+    -- inequality of numbers goes to the side condition discharger directly.
+    let mt ← instantiateMVars (← m.getType)
+    if !mt.hasExprMVar && !(← isNumRel mt) then
       if ← runTac m (← `(tactic| rfl)) then continue
     if ← trySide m then continue
     out := out ++ [m]

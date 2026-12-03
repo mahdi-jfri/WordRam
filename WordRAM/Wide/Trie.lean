@@ -69,7 +69,7 @@ theorem trie_null (L h d : ℕ) (f : ℕ → ℕ) :
   | zero =>
     simp only [trie, ite_true, mul_zero, pow_zero]
     congr 1
-    exact propext ⟨fun h0 q hq => by rw [show q = 0 by omega]; exact h0, fun h0 => h0 0 one_pos⟩
+    exact propext ⟨fun h0 q hq => by rw [show q = 0 by wr_omega]; exact h0, fun h0 => h0 0 one_pos⟩
   | succ d => simp [trie]
 
 theorem trie_leaf {L h r : ℕ} (hr : r ≠ 0) (f : ℕ → ℕ) :
@@ -96,7 +96,7 @@ theorem trie_congr {L h d r : ℕ} {f g : ℕ → ℕ} (hfg : ∀ q < 2 ^ (h * d
     · congr 1; funext cs; congr 1
       refine Finset.prod_congr rfl fun k hk => ih fun q hq => hfg _ ?_
       have hk := Finset.mem_range.mp hk
-      calc k + 2 ^ h * q < 2 ^ h + 2 ^ h * q := by omega
+      calc k + 2 ^ h * q < 2 ^ h + 2 ^ h * q := by wr_omega
         _ = 2 ^ h * (q + 1) := by ring
         _ ≤ 2 ^ h * 2 ^ (h * d) := Nat.mul_le_mul_left _ hq
         _ = 2 ^ (h * (d + 1)) := by rw [← pow_add]; ring_nf
@@ -118,7 +118,7 @@ theorem keyOf_lt {h : ℕ} {ks : List ℕ} (hks : ∀ k ∈ ks, k < 2 ^ h) :
     rw [keyOf_cons]
     have hk := hks k (by simp)
     have := ih fun x hx => hks x (by simp [hx])
-    calc k + 2 ^ h * keyOf h ks < 2 ^ h * (keyOf h ks + 1) := by rw [Nat.mul_add_one]; omega
+    calc k + 2 ^ h * keyOf h ks < 2 ^ h * (keyOf h ks + 1) := by rw [Nat.mul_add_one]; wr_omega
       _ ≤ 2 ^ h * 2 ^ (h * ks.length) := Nat.mul_le_mul_left _ this
       _ = 2 ^ (h * (k :: ks).length) := by rw [← pow_add, List.length_cons]; ring_nf
 
@@ -193,7 +193,7 @@ theorem update_child {h k q₀ : ℕ} (f : ℕ → ℕ) (v : ℕ) :
   · subst hq; simp
   · rw [Function.update_of_ne hq, Function.update_of_ne]
     intro he
-    exact hq (Nat.eq_of_mul_eq_mul_left (Nat.two_pow_pos h) (by omega))
+    exact hq (Nat.eq_of_mul_eq_mul_left (Nat.two_pow_pos h) (by wr_omega))
 
 /-- A write at a key below child `k` does not change the other children. -/
 theorem update_other {h k j q₀ : ℕ} (hk : k < 2 ^ h) (hj : j < 2 ^ h) (hjk : j ≠ k) (f : ℕ → ℕ)
@@ -225,7 +225,7 @@ theorem trie_fresh {L h d a : ℕ} (ha : a ≠ 0) {f : ℕ → ℕ} (hf : ∀ q 
     rw [trie_leaf ha, hf 0 (by simp), limbsOf_zero, Assn.free_add]
     exact Assn.mul_le_mul_gc (Assn.noDebt_free _ _)
   | succ d =>
-    rw [trie_node ha, show L + 2 ^ h = 2 ^ h + L by omega, Assn.free_add]
+    rw [trie_node ha, show L + 2 ^ h = 2 ^ h + L by wr_omega, Assn.free_add]
     refine Assn.mul_le_mul_of_le ?_ (Assn.noDebt_free _ _)
     refine le_trans ?_ (le_iSup _ (List.replicate (2 ^ h) 0))
     have hone : ∏ j ∈ Finset.range (2 ^ h),
@@ -233,7 +233,7 @@ theorem trie_fresh {L h d a : ℕ} (ha : a ≠ 0) {f : ℕ → ℕ} (hf : ∀ q 
       refine Finset.prod_eq_one fun j hj => ?_
       have hj := Finset.mem_range.mp hj
       have hz : ∀ q < 2 ^ (h * d), f (j + 2 ^ h * q) = 0 := fun q hq => hf _ (by
-        calc j + 2 ^ h * q < 2 ^ h * (q + 1) := by rw [Nat.mul_add_one]; omega
+        calc j + 2 ^ h * q < 2 ^ h * (q + 1) := by rw [Nat.mul_add_one]; wr_omega
           _ ≤ 2 ^ h * 2 ^ (h * d) := Nat.mul_le_mul_left _ hq
           _ = 2 ^ (h * (d + 1)) := by rw [← pow_add]; ring_nf)
       simp only [getD_replicate_zero, trie_null]
@@ -300,7 +300,7 @@ theorem trieRead_meets {w L h : ℕ} {p : Program} {fn cp fl : ℕ}
       sep_apply Assn.list_cons kp k ks
       have hks : ∀ x ∈ ks, x < 2 ^ h := fun x hx => hdig x (by simp [hx])
       have hcs : cs.length = 2 ^ h := by assumption
-      have hg : cs.getD k 0 = cs[k]'(by omega) := List.getD_eq_getElem _ _ _
+      have hg : cs.getD k 0 = cs[k]'(by wr_omega) := List.getD_eq_getElem _ _ _
       sep_run
       rw [Assn.list_cons]
       have hc := trie_close (L := L) (d := ks.length) hcond hk hcs hg (fun _ _ => rfl) g g (fun _ _ _ _ => rfl)
@@ -365,7 +365,7 @@ theorem trieWrite_meets {w L h : ℕ} {p : Program} {fn cp : ℕ}
     sep_apply ho
     sep_apply Assn.list_cons kp k ks
     have hcs : cs.length = 2 ^ h := by assumption
-    have hg : cs.getD k 0 = cs[k]'(by omega) := List.getD_eq_getElem _ _ _
+    have hg : cs.getD k 0 = cs[k]'(by wr_omega) := List.getD_eq_getElem _ _ _
     sep_step
     sep_step
     sep_step
@@ -374,7 +374,7 @@ theorem trieWrite_meets {w L h : ℕ} {p : Program} {fn cp : ℕ}
       have hd := trie_null_drop (L := L) (h := h) (d := ks.length) (fun q => g (k + 2 ^ h * q)) h0
       sep_apply hd
       have hz : ∀ q < 2 ^ (h * ks.length), g (k + 2 ^ h * q) = 0 := by assumption
-      have hs := Assn.free_split hp_1 (show L + 2 ^ h ≤ n by omega)
+      have hs := Assn.free_split hp_1 (show L + 2 ^ h ≤ n by wr_omega)
       sep_apply hs
       have hf := trie_fresh (L := L) (d := ks.length) hhp hz
       sep_apply hf
@@ -382,11 +382,11 @@ theorem trieWrite_meets {w L h : ℕ} {p : Program} {fn cp : ℕ}
       · simp only [keyOf_cons]
         rw [Assn.list_cons]
         have hc := trie_close_update (L := L) (d := ks.length) hr hk (cs := cs)
-          (cs' := cs.set k hp_1) (by simp [hcs]) (getD_set_self (by omega) hp_1)
+          (cs' := cs.set k hp_1) (by simp [hcs]) (getD_set_self (by wr_omega) hp_1)
           (fun j hj => getD_set_ne hj.symm hp_1) g (keyOf h ks) v
         refine le_trans ?_ (Assn.mul_le_mul_of_le (Assn.mul_le_mul_of_le hc le_rfl) le_rfl)
         sep_entail
-      · simp only [Nat.add_one_mul]; omega
+      · simp only [Nat.add_one_mul]; wr_omega
     · sep_run
       · simp only [keyOf_cons]
         rw [Assn.list_cons]
@@ -394,7 +394,7 @@ theorem trieWrite_meets {w L h : ℕ} {p : Program} {fn cp : ℕ}
           (cs' := cs) hcs hg (fun _ _ => rfl) g (keyOf h ks) v
         refine le_trans ?_ (Assn.mul_le_mul_of_le (Assn.mul_le_mul_of_le hc le_rfl) le_rfl)
         sep_entail
-      · simp only [Nat.add_one_mul]; omega
+      · simp only [Nat.add_one_mul]; wr_omega
 
 /-! ### The module -/
 

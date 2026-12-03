@@ -45,26 +45,26 @@ theorem length_carryRun (f : ℕ → ℕ → ℕ × ℕ) (i : ℕ) : (carryRun f
 /-- Writing limb `i` of the output: the first `i` new limbs, then the old cells from `i` on. -/
 theorem set_append_drop {L zs : List ℕ} {i : ℕ} (hL : L.length = i) (hi : i < zs.length) (v : ℕ) :
     (L ++ zs.drop i).set i v = (L ++ [v]) ++ zs.drop (i + 1) := by
-  rw [List.set_append_right _ _ (by omega), hL, Nat.sub_self]
+  rw [List.set_append_right _ _ (by wr_omega), hL, Nat.sub_self]
   simp only [List.drop_eq_getElem_cons hi, List.set_cons_zero, List.append_assoc, List.cons_append,
     List.nil_append]
 
 theorem length_append_drop {L zs : List ℕ} {i : ℕ} (hL : L.length = i) (hi : i ≤ zs.length) :
     (L ++ zs.drop i).length = zs.length := by
-  simp [hL]; omega
+  simp [hL]; wr_omega
 
 theorem ofDigits_take_succ (B : ℕ) {xs : List ℕ} {i : ℕ} (hi : i < xs.length) :
     Nat.ofDigits B (xs.take (i + 1)) = Nat.ofDigits B (xs.take i) + B ^ i * xs.getD i 0 := by
   rw [List.take_add_one, List.getElem?_eq_getElem hi, Option.toList_some, Nat.ofDigits_append,
-    Nat.ofDigits_singleton, List.length_take, Nat.min_eq_left (by omega),
+    Nat.ofDigits_singleton, List.length_take, Nat.min_eq_left (by wr_omega),
     List.getD_eq_getElem _ _ hi]
 
 theorem ofDigits_take_succ' (B : ℕ) (l : List ℕ) (j : ℕ) :
     Nat.ofDigits B (l.take (j + 1)) = Nat.ofDigits B (l.take j) + B ^ j * l.getD j 0 := by
   by_cases h : j < l.length
   · exact ofDigits_take_succ B h
-  · rw [List.take_of_length_le (by omega), List.take_of_length_le (by omega),
-      List.getD_eq_default _ _ (by omega), Nat.mul_zero, Nat.add_zero]
+  · rw [List.take_of_length_le (by wr_omega), List.take_of_length_le (by wr_omega),
+      List.getD_eq_default _ _ (by wr_omega), Nat.mul_zero, Nat.add_zero]
 
 theorem getD_drop (A : List ℕ) (i j : ℕ) : (A.drop i).getD j 0 = A.getD (i + j) 0 := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_drop]
@@ -83,19 +83,19 @@ theorem Limbs.append {b : ℕ} {l : List ℕ} {x : ℕ} (h : Limbs b l) (hx : x 
   intro y hy
   rcases List.mem_append.1 hy with hy | hy
   · exact h y hy
-  · simp only [List.mem_singleton] at hy; omega
+  · simp only [List.mem_singleton] at hy; wr_omega
 
 /-- With `1 ≤ b` and `2 * b ≤ w`, a product of two limbs plus two limbs is a word. -/
 theorem limb_bound {b w : ℕ} (hbw : 2 * b ≤ w) {x y c d : ℕ} (hx : x < 2 ^ b)
     (hy : y < 2 ^ b) (hc : c < 2 ^ b) (hd : d < 2 ^ b) : x * y + c + d < 2 ^ w := by
   have hB : 2 ^ b * 2 ^ b ≤ 2 ^ w := by
-    rw [← pow_add]; exact Nat.pow_le_pow_right (by norm_num) (by omega)
-  have h1 : x * y ≤ (2 ^ b - 1) * (2 ^ b - 1) := Nat.mul_le_mul (by omega) (by omega)
+    rw [← pow_add]; exact Nat.pow_le_pow_right (by norm_num) (by wr_omega)
+  have h1 : x * y ≤ (2 ^ b - 1) * (2 ^ b - 1) := Nat.mul_le_mul (by wr_omega) (by wr_omega)
   have h2 : (2 ^ b - 1) * (2 ^ b - 1) + 2 * (2 ^ b - 1) < 2 ^ b * 2 ^ b := by
     have : 1 ≤ 2 ^ b := Nat.one_le_two_pow
-    obtain ⟨B, hB'⟩ : ∃ B, 2 ^ b = B + 1 := ⟨2 ^ b - 1, by omega⟩
-    rw [hB']; simp only [Nat.add_sub_cancel]; nlinarith
-  omega
+    obtain ⟨B, hB'⟩ : ∃ B, 2 ^ b = B + 1 := ⟨2 ^ b - 1, by wr_omega⟩
+    rw [hB']; simp only [Nat.add_sub_cancel]; wr_nlinarith
+  wr_omega
 
 theorem two_le_pow {b : ℕ} (hb : 1 ≤ b) : 2 ≤ 2 ^ b := by
   calc 2 = 2 ^ 1 := rfl
@@ -104,8 +104,8 @@ theorem two_le_pow {b : ℕ} (hb : 1 ≤ b) : 2 ≤ 2 ^ b := by
 theorem pow_lt_pow_w {b w : ℕ} (hb : 1 ≤ b) (hbw : 2 * b ≤ w) : 2 ^ b + 2 ^ b ≤ 2 ^ w := by
   have h2 := two_le_pow hb
   have := limb_bound (x := 1) (y := 1) (c := 2 ^ b - 1) (d := 2 ^ b - 1) hbw
-    (by omega) (by omega) (by omega) (by omega)
-  omega
+    (by wr_omega) (by wr_omega) (by wr_omega) (by wr_omega)
+  wr_omega
 
 /-! ### Addition -/
 
@@ -127,28 +127,28 @@ theorem addRun_spec {b : ℕ} (hb : 1 ≤ b) {xs ys : List ℕ} (hx : Limbs b xs
   | zero => intro _; simp [carryRun, Limbs]
   | succ i ih =>
     intro hi
-    obtain ⟨hv, hc, hL⟩ := ih (by omega)
+    obtain ⟨hv, hc, hL⟩ := ih (by wr_omega)
     have hB := two_le_pow hb
     have hlen := length_carryRun (addStep b xs ys) i
     have hxi := hx.getD_lt i
     have hyi := hy.getD_lt i
     simp only [carryRun, addStep]
-    set B := 2 ^ b
-    set L := (carryRun (addStep b xs ys) i).1
-    set c := (carryRun (addStep b xs ys) i).2
-    set s := xs.getD i 0 + ys.getD i 0 + c with hs_def
+    wr_set B := 2 ^ b
+    wr_set L := (carryRun (addStep b xs ys) i).1
+    wr_set c := (carryRun (addStep b xs ys) i).2
+    wr_set s := xs.getD i 0 + ys.getD i 0 + c with hs_def
     have hs := Nat.mod_add_div s B
-    have hs2 : s < B * 2 := by omega
-    refine ⟨?_, ?_, hL.append (Nat.mod_lt _ (by omega))⟩
-    · rw [Nat.ofDigits_append, Nat.ofDigits_singleton, hlen, ofDigits_take_succ B (by omega),
-        ofDigits_take_succ B (by omega)]
+    have hs2 : s < B * 2 := by wr_omega
+    refine ⟨?_, ?_, hL.append (Nat.mod_lt _ (by wr_omega))⟩
+    · rw [Nat.ofDigits_append, Nat.ofDigits_singleton, hlen, ofDigits_take_succ B (by wr_omega),
+        ofDigits_take_succ B (by wr_omega)]
       calc Nat.ofDigits B L + B ^ i * (s % B) + s / B * B ^ (i + 1)
           = Nat.ofDigits B L + B ^ i * (s % B + B * (s / B)) := by ring
         _ = (Nat.ofDigits B L + c * B ^ i) + B ^ i * xs.getD i 0 + B ^ i * ys.getD i 0 := by
           rw [hs, hs_def]; ring
         _ = _ := by rw [hv]; ring
-    · have := (Nat.div_lt_iff_lt_mul (by omega : 0 < B)).2 (by omega : s < 2 * B)
-      omega
+    · have := (Nat.div_lt_iff_lt_mul (by wr_omega : 0 < B)).2 (by wr_omega : s < 2 * B)
+      wr_omega
 
 /-- The limbs of the sum, without the last carry. -/
 def addLimbs (b : ℕ) (xs ys : List ℕ) : List ℕ := (carryRun (addStep b xs ys) xs.length).1
@@ -195,19 +195,20 @@ theorem limbsAdd_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = som
     i, t], i ≤ xs.length, 40 * (xs.length - i) + 5,
     [Assn.list pa xs, Assn.list pb ys,
       Assn.list pc ((carryRun (addStep b xs ys) i).1 ++ zs.drop i)]⟩) with t
-  · obtain ⟨_, hc, hL⟩ := hrun i (by omega)
-    have hxi : xs[i]'(by omega) = xs.getD i 0 := (List.getD_eq_getElem _ _ _).symm
-    have hyi : ys[i]'(by omega) = ys.getD i 0 := (List.getD_eq_getElem _ _ _).symm
+  · obtain ⟨_, hc, hL⟩ := hrun i (by wr_omega)
+    have hxi : xs[i]'(by wr_omega) = xs.getD i 0 := (List.getD_eq_getElem _ _ _).symm
+    have hyi : ys[i]'(by wr_omega) = ys.getD i 0 := (List.getD_eq_getElem _ _ _).symm
     have hxl := h_2.getD_lt i
     have hyl := h_3.getD_lt i
-    have hlen := length_append_drop (zs := zs) (length_carryRun (addStep b xs ys) i) (by omega)
+    have hlen := length_append_drop (zs := zs) (length_carryRun (addStep b xs ys) i) (by wr_omega)
     sep_run
-    · rw [hs, hxi, hyi, set_append_drop (length_carryRun _ i) (by omega)]; rfl
+    · rw [hs, hxi, hyi, set_append_drop (length_carryRun _ i) (by wr_omega)]; rfl
     · rw [hs, hxi, hyi]; rfl
   · obtain ⟨hv, hc, hL⟩ := hrun xs.length le_rfl
-    rw [List.take_length, List.take_of_length_le (by omega)] at hv
+    rw [List.take_length, List.take_of_length_le (by wr_omega)] at hv
+    change Nat.ofDigits (2 ^ b) (addLimbs b xs ys) + _ = _ at hv
     have hrun' : (carryRun (addStep b xs ys) xs.length).1 ++ zs.drop xs.length = addLimbs b xs ys := by
-      rw [List.drop_of_length_le (by omega), List.append_nil]; rfl
+      rw [List.drop_of_length_le (by wr_omega), List.append_nil]; rfl
     rw [hrun']
     sep_run
 
@@ -232,27 +233,27 @@ theorem subRun_spec {b : ℕ} (hb : 1 ≤ b) {xs ys : List ℕ} (hx : Limbs b xs
   | zero => intro _; simp [carryRun, Limbs]
   | succ i ih =>
     intro hi
-    obtain ⟨hv, hc, hL⟩ := ih (by omega)
+    obtain ⟨hv, hc, hL⟩ := ih (by wr_omega)
     have hB := two_le_pow hb
     have hlen := length_carryRun (subStep b xs ys) i
     have hxi := hx.getD_lt i
     have hyi := hy.getD_lt i
     simp only [carryRun, subStep]
-    set B := 2 ^ b
-    set L := (carryRun (subStep b xs ys) i).1
-    set c := (carryRun (subStep b xs ys) i).2
-    set s := xs.getD i 0 + B - ys.getD i 0 - c with hs_def
+    wr_set B := 2 ^ b
+    wr_set L := (carryRun (subStep b xs ys) i).1
+    wr_set c := (carryRun (subStep b xs ys) i).2
+    wr_set s := xs.getD i 0 + B - ys.getD i 0 - c with hs_def
     have hs := Nat.mod_add_div s B
     have hq : s / B ≤ 1 := by
-      have := (Nat.div_lt_iff_lt_mul (by omega : 0 < B)).2 (by omega : s < 2 * B)
-      omega
+      have := (Nat.div_lt_iff_lt_mul (by wr_omega : 0 < B)).2 (by wr_omega : s < 2 * B)
+      wr_omega
     have key : c + s % B + ys.getD i 0 = xs.getD i 0 + B * (1 - s / B) := by
       rcases Nat.le_one_iff_eq_zero_or_eq_one.1 hq with h0 | h1
-      · rw [h0] at hs ⊢; omega
-      · rw [h1] at hs ⊢; omega
-    refine ⟨?_, Nat.sub_le _ _, hL.append (Nat.mod_lt _ (by omega))⟩
-    rw [Nat.ofDigits_append, Nat.ofDigits_singleton, hlen, ofDigits_take_succ B (by omega),
-      ofDigits_take_succ B (by omega)]
+      · rw [h0] at hs ⊢; wr_omega
+      · rw [h1] at hs ⊢; wr_omega
+    refine ⟨?_, Nat.sub_le _ _, hL.append (Nat.mod_lt _ (by wr_omega))⟩
+    rw [Nat.ofDigits_append, Nat.ofDigits_singleton, hlen, ofDigits_take_succ B (by wr_omega),
+      ofDigits_take_succ B (by wr_omega)]
     calc Nat.ofDigits B L + B ^ i * (s % B) + (Nat.ofDigits B (ys.take i) + B ^ i * ys.getD i 0)
         = (Nat.ofDigits B L + Nat.ofDigits B (ys.take i)) + B ^ i * (s % B + ys.getD i 0) := by
           ring
@@ -301,19 +302,20 @@ theorem limbsSub_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = som
     i ≤ xs.length, 50 * (xs.length - i) + 5,
     [Assn.list pa xs, Assn.list pb ys,
       Assn.list pc ((carryRun (subStep b xs ys) i).1 ++ zs.drop i)]⟩
-  · obtain ⟨_, hc, hL⟩ := hrun i (by omega)
-    have hxi : xs[i]'(by omega) = xs.getD i 0 := (List.getD_eq_getElem _ _ _).symm
-    have hyi : ys[i]'(by omega) = ys.getD i 0 := (List.getD_eq_getElem _ _ _).symm
+  · obtain ⟨_, hc, hL⟩ := hrun i (by wr_omega)
+    have hxi : xs[i]'(by wr_omega) = xs.getD i 0 := (List.getD_eq_getElem _ _ _).symm
+    have hyi : ys[i]'(by wr_omega) = ys.getD i 0 := (List.getD_eq_getElem _ _ _).symm
     have hxl := h_2.getD_lt i
     have hyl := h_3.getD_lt i
-    have hlen := length_append_drop (zs := zs) (length_carryRun (subStep b xs ys) i) (by omega)
+    have hlen := length_append_drop (zs := zs) (length_carryRun (subStep b xs ys) i) (by wr_omega)
     sep_run
-    · rw [hxi, hyi, set_append_drop (length_carryRun _ i) (by omega)]; rfl
+    · rw [hxi, hyi, set_append_drop (length_carryRun _ i) (by wr_omega)]; rfl
     · rw [hxi, hyi]; rfl
   · obtain ⟨hv, hc, hL⟩ := hrun xs.length le_rfl
-    rw [List.take_length, List.take_of_length_le (by omega)] at hv
+    rw [List.take_length, List.take_of_length_le (by wr_omega)] at hv
+    change Nat.ofDigits (2 ^ b) (subLimbs b xs ys) + _ = _ at hv
     have hrun' : (carryRun (subStep b xs ys) xs.length).1 ++ zs.drop xs.length = subLimbs b xs ys := by
-      rw [List.drop_of_length_le (by omega), List.append_nil]; rfl
+      rw [List.drop_of_length_le (by wr_omega), List.append_nil]; rfl
     rw [hrun']
     sep_run
 
@@ -336,22 +338,22 @@ theorem mulRun_spec {b : ℕ} (hb : 1 ≤ b) {xs : List ℕ} (hx : Limbs b xs) {
   | zero => intro _; simp [carryRun, Limbs, Nat.two_pow_pos b]
   | succ i ih =>
     intro hi
-    obtain ⟨hv, hc, hL⟩ := ih (by omega)
+    obtain ⟨hv, hc, hL⟩ := ih (by wr_omega)
     have hB := two_le_pow hb
     have hlen := length_carryRun (mulStep b xs y) i
     have hxi := hx.getD_lt i
     simp only [carryRun, mulStep]
-    set B := 2 ^ b
-    set L := (carryRun (mulStep b xs y) i).1
-    set c := (carryRun (mulStep b xs y) i).2
-    set s := xs.getD i 0 * y + c with hs_def
+    wr_set B := 2 ^ b
+    wr_set L := (carryRun (mulStep b xs y) i).1
+    wr_set c := (carryRun (mulStep b xs y) i).2
+    wr_set s := xs.getD i 0 * y + c with hs_def
     have hs := Nat.mod_add_div s B
     have hsB : s < B * B := by
-      have h1 : xs.getD i 0 * y ≤ (B - 1) * (B - 1) := Nat.mul_le_mul (by omega) (by omega)
-      obtain ⟨C, hC⟩ : ∃ C, B = C + 1 := ⟨B - 1, by omega⟩
-      rw [hC] at h1 hc ⊢; simp only [Nat.add_sub_cancel] at h1; nlinarith
-    refine ⟨?_, (Nat.div_lt_iff_lt_mul (by omega)).2 hsB, hL.append (Nat.mod_lt _ (by omega))⟩
-    rw [Nat.ofDigits_append, Nat.ofDigits_singleton, hlen, ofDigits_take_succ B (by omega)]
+      have h1 : xs.getD i 0 * y ≤ (B - 1) * (B - 1) := Nat.mul_le_mul (by wr_omega) (by wr_omega)
+      obtain ⟨C, hC⟩ : ∃ C, B = C + 1 := ⟨B - 1, by wr_omega⟩
+      rw [hC] at h1 hc ⊢; simp only [Nat.add_sub_cancel] at h1; wr_nlinarith
+    refine ⟨?_, (Nat.div_lt_iff_lt_mul (by wr_omega)).2 hsB, hL.append (Nat.mod_lt _ (by wr_omega))⟩
+    rw [Nat.ofDigits_append, Nat.ofDigits_singleton, hlen, ofDigits_take_succ B (by wr_omega)]
     calc Nat.ofDigits B L + B ^ i * (s % B) + s / B * B ^ (i + 1)
         = Nat.ofDigits B L + B ^ i * (s % B + B * (s / B)) := by ring
       _ = (Nat.ofDigits B L + c * B ^ i) + B ^ i * (xs.getD i 0 * y) := by rw [hs, hs_def]; ring
@@ -397,20 +399,21 @@ theorem limbsMulLimb_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? =
   sep_for fun i => ⟨[pa, pc, xs.length, y, b, 2 ^ b, (carryRun (mulStep b xs y) i).2, i],
     i ≤ xs.length, 40 * (xs.length - i) + 5,
     [Assn.list pa xs, Assn.list pc ((carryRun (mulStep b xs y) i).1 ++ zs.drop i)]⟩
-  · obtain ⟨_, hc, hL⟩ := hrun i (by omega)
-    have hxi : xs[i]'(by omega) = xs.getD i 0 := (List.getD_eq_getElem _ _ _).symm
+  · obtain ⟨_, hc, hL⟩ := hrun i (by wr_omega)
+    have hxi : xs[i]'(by wr_omega) = xs.getD i 0 := (List.getD_eq_getElem _ _ _).symm
     have hxl := h_1.getD_lt i
-    have hword : xs[i]'(by omega) * y + (carryRun (mulStep b xs y) i).2 < 2 ^ w := by
-      have := limb_bound h_4 hxl h_2 hc (Nat.two_pow_pos b); rw [hxi]; omega
-    have hprod : xs[i]'(by omega) * y < 2 ^ w := by omega
-    have hlen := length_append_drop (zs := zs) (length_carryRun (mulStep b xs y) i) (by omega)
+    have hword : xs[i]'(by wr_omega) * y + (carryRun (mulStep b xs y) i).2 < 2 ^ w := by
+      have := limb_bound h_4 hxl h_2 hc (Nat.two_pow_pos b); rw [hxi]; wr_omega
+    have hprod : xs[i]'(by wr_omega) * y < 2 ^ w := by wr_omega
+    have hlen := length_append_drop (zs := zs) (length_carryRun (mulStep b xs y) i) (by wr_omega)
     sep_run
-    · rw [hxi, set_append_drop (length_carryRun _ i) (by omega)]; rfl
+    · rw [hxi, set_append_drop (length_carryRun _ i) (by wr_omega)]; rfl
     · rw [hxi]; rfl
   · obtain ⟨hv, hc, hL⟩ := hrun xs.length le_rfl
     rw [List.take_length] at hv
+    change Nat.ofDigits (2 ^ b) (mulLimbs b xs y) + _ = _ at hv
     have hrun' : (carryRun (mulStep b xs y) xs.length).1 ++ zs.drop xs.length = mulLimbs b xs y := by
-      rw [List.drop_of_length_le (by omega), List.append_nil]; rfl
+      rw [List.drop_of_length_le (by wr_omega), List.append_nil]; rfl
     rw [hrun']
     sep_run
 
@@ -423,7 +426,7 @@ theorem ofDigits_split (B : ℕ) {xs : List ℕ} {j : ℕ} (hj : j < xs.length) 
     Nat.ofDigits B xs = Nat.ofDigits B (xs.take j) +
       B ^ j * (xs.getD j 0 + B * Nat.ofDigits B (xs.drop (j + 1))) := by
   conv_lhs => rw [← List.take_append_drop j xs]
-  rw [Nat.ofDigits_append, List.length_take, Nat.min_eq_left (by omega),
+  rw [Nat.ofDigits_append, List.length_take, Nat.min_eq_left (by wr_omega),
     List.drop_eq_getElem_cons hj, Nat.ofDigits_cons, List.getD_eq_getElem _ _ hj]
 
 /-- **Comparison from the top.** If the limbs above `j` are equal and limb `j` of `xs` is
@@ -433,25 +436,25 @@ theorem ofDigits_lt_of_top {b : ℕ} (hb : 1 ≤ b) {xs ys : List ℕ} (hx : Lim
     (htop : xs.drop (j + 1) = ys.drop (j + 1)) (hlt : xs.getD j 0 < ys.getD j 0) :
     Nat.ofDigits (2 ^ b) xs < Nat.ofDigits (2 ^ b) ys := by
   have hB := two_le_pow hb
-  rw [ofDigits_split _ hj, ofDigits_split _ (show j < ys.length by omega), htop]
+  rw [ofDigits_split _ hj, ofDigits_split _ (show j < ys.length by wr_omega), htop]
   have hA : Nat.ofDigits (2 ^ b) (xs.take j) < (2 ^ b) ^ j := by
-    have := Nat.ofDigits_lt_base_pow_length (b := 2 ^ b) (l := xs.take j) (by omega)
+    have := Nat.ofDigits_lt_base_pow_length (b := 2 ^ b) (l := xs.take j) (by wr_omega)
       (fun x hx' => hx x (List.mem_of_mem_take hx'))
-    rwa [List.length_take, Nat.min_eq_left (by omega)] at this
-  set T := Nat.ofDigits (2 ^ b) (ys.drop (j + 1))
+    rwa [List.length_take, Nat.min_eq_left (by wr_omega)] at this
+  wr_set T := Nat.ofDigits (2 ^ b) (ys.drop (j + 1))
   have h1 : (2 ^ b) ^ j * (xs.getD j 0 + 2 ^ b * T) + (2 ^ b) ^ j ≤
       (2 ^ b) ^ j * (ys.getD j 0 + 2 ^ b * T) := by
-    have : xs.getD j 0 + 2 ^ b * T + 1 ≤ ys.getD j 0 + 2 ^ b * T := by omega
+    have : xs.getD j 0 + 2 ^ b * T + 1 ≤ ys.getD j 0 + 2 ^ b * T := by wr_omega
     calc (2 ^ b) ^ j * (xs.getD j 0 + 2 ^ b * T) + (2 ^ b) ^ j
         = (2 ^ b) ^ j * (xs.getD j 0 + 2 ^ b * T + 1) := by ring
       _ ≤ _ := Nat.mul_le_mul_left _ this
-  omega
+  wr_omega
 
 theorem drop_eq_of_getD {xs ys : List ℕ} (hl : ys.length = xs.length) {j : ℕ} (hj : j < xs.length)
     (htop : xs.drop (j + 1) = ys.drop (j + 1)) (heq : xs.getD j 0 = ys.getD j 0) :
     xs.drop j = ys.drop j := by
-  rw [List.drop_eq_getElem_cons hj, List.drop_eq_getElem_cons (show j < ys.length by omega), htop]
-  rw [List.getD_eq_getElem _ _ hj, List.getD_eq_getElem _ _ (show j < ys.length by omega)] at heq
+  rw [List.drop_eq_getElem_cons hj, List.drop_eq_getElem_cons (show j < ys.length by wr_omega), htop]
+  rw [List.getD_eq_getElem _ _ hj, List.getD_eq_getElem _ _ (show j < ys.length by wr_omega)] at heq
   rw [heq]
 
 wram_def limbsCmp (pa, pb, k) {
@@ -492,12 +495,12 @@ theorem limbsCmp_meets {w : ℕ} {p : Program} {f : ℕ} (hw : 2 < 2 ^ w)
         x.2 = cmpCode (Nat.ofDigits (2 ^ b) xs) (Nat.ofDigits (2 ^ b) ys))),
       35 * x.1 + 10, [Assn.list pa xs, Assn.list pb ys]⟩ : SInv))
     (fun x => x.1) from (xs.length, 1) with ⟨i, r⟩
-  · obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
-    obtain ⟨rfl, hdrop⟩ := hinv_1.resolve_right (by omega)
-    have hj : j < xs.length := by omega
+  · obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by wr_omega⟩
+    obtain ⟨rfl, hdrop⟩ := hinv_1.resolve_right (by wr_omega)
+    have hj : j < xs.length := by wr_omega
     sep_step
     have hxj : xs[j]'hj = xs.getD j 0 := (List.getD_eq_getElem _ _ _).symm
-    have hyj : ys[j]'(by omega) = ys.getD j 0 := (List.getD_eq_getElem _ _ _).symm
+    have hyj : ys[j]'(by wr_omega) = ys.getD j 0 := (List.getD_eq_getElem _ _ _).symm
     sep_step
     · have hlt : Nat.ofDigits (2 ^ b) xs < Nat.ofDigits (2 ^ b) ys :=
         ofDigits_lt_of_top h_3 h_1 h hj hdrop (by rw [← hxj, ← hyj]; exact hcond_1)
@@ -505,13 +508,13 @@ theorem limbsCmp_meets {w : ℕ} {p : Program} {f : ℕ} (hw : 2 < 2 ^ w)
       right; exact ⟨rfl, by simp [cmpCode, hlt]⟩
     · sep_step
       · have hlt : Nat.ofDigits (2 ^ b) ys < Nat.ofDigits (2 ^ b) xs :=
-          ofDigits_lt_of_top h_3 h_2 h.symm (by omega) hdrop.symm
+          ofDigits_lt_of_top h_3 h_2 h.symm (by wr_omega) hdrop.symm
             (by rw [← hxj, ← hyj]; exact hcond_2)
         have hcode : 2 = cmpCode (Nat.ofDigits (2 ^ b) xs) (Nat.ofDigits (2 ^ b) ys) := by
-          simp only [cmpCode, show ¬ Nat.ofDigits (2 ^ b) xs < Nat.ofDigits (2 ^ b) ys by omega,
-            show Nat.ofDigits (2 ^ b) xs ≠ Nat.ofDigits (2 ^ b) ys by omega, ↓reduceIte]
+          simp only [cmpCode, show ¬ Nat.ofDigits (2 ^ b) xs < Nat.ofDigits (2 ^ b) ys by wr_omega,
+            show Nat.ofDigits (2 ^ b) xs ≠ Nat.ofDigits (2 ^ b) ys by wr_omega, ↓reduceIte]
         sep_run
-      · have heq : xs.getD j 0 = ys.getD j 0 := by rw [← hxj, ← hyj]; omega
+      · have heq : xs.getD j 0 = ys.getD j 0 := by rw [← hxj, ← hyj]; wr_omega
         sep_run
         left; exact ⟨rfl, drop_eq_of_getD h hj hdrop heq⟩
   · rcases hinv_1 with ⟨rfl, hdrop⟩ | ⟨-, rfl⟩
@@ -520,7 +523,7 @@ theorem limbsCmp_meets {w : ℕ} {p : Program} {f : ℕ} (hw : 2 < 2 ^ w)
       sep_run
       simp [cmpCode]
     · sep_run
-  · left; exact ⟨rfl, by rw [List.drop_of_length_le le_rfl, List.drop_of_length_le (by omega)]⟩
+  · left; exact ⟨rfl, by rw [List.drop_of_length_le le_rfl, List.drop_of_length_le (by wr_omega)]⟩
 
 /-! ### Costs in `O` form -/
 
@@ -530,19 +533,19 @@ variable {w : ℕ} {p : Program} {f : ℕ}
 
 theorem limbsAdd_meetsO (hp : p.procs[f]? = some limbsAdd) :
     MeetsO w p f (limbsAddSpec w) fun x _ => x.2.1.length + 1 :=
-  MeetsO.of_meets (limbsAdd_meets hp) ⟨50, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsAdd_meets hp) ⟨50, fun _ => by dsimp only; wr_omega⟩
 
 theorem limbsSub_meetsO (hp : p.procs[f]? = some limbsSub) :
     MeetsO w p f (limbsSubSpec w) fun x _ => x.2.1.length + 1 :=
-  MeetsO.of_meets (limbsSub_meets hp) ⟨60, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsSub_meets hp) ⟨60, fun _ => by dsimp only; wr_omega⟩
 
 theorem limbsMulLimb_meetsO (hp : p.procs[f]? = some limbsMulLimb) :
     MeetsO w p f (limbsMulLimbSpec w) fun x _ => x.2.1.length + 1 :=
-  MeetsO.of_meets (limbsMulLimb_meets hp) ⟨50, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsMulLimb_meets hp) ⟨50, fun _ => by dsimp only; wr_omega⟩
 
 theorem limbsCmp_meetsO (hw : 2 < 2 ^ w) (hp : p.procs[f]? = some limbsCmp) :
     MeetsO w p f limbsCmpSpec fun x _ => x.2.1.length + 1 :=
-  MeetsO.of_meets (limbsCmp_meets hw hp) ⟨40, fun _ => by dsimp only; omega⟩
+  MeetsO.of_meets (limbsCmp_meets hw hp) ⟨40, fun _ => by dsimp only; wr_omega⟩
 
 end CostO
 

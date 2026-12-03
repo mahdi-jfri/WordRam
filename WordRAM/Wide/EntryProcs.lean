@@ -49,9 +49,9 @@ theorem putLimbs_meets {w L h : ℕ} {p : Program} {f : ℕ}
   · sep_run
     all_goals first
       | exact div_pow_succ v h i
-      | exact WordRAM.Std.set_take_append_drop (by simp; omega) (by simp; omega) (getElem_limbsOf _)
+      | exact WordRAM.Std.set_take_append_drop (by simp; wr_omega) (by simp; wr_omega) (getElem_limbsOf _)
   · sep_run
-    rw [List.drop_of_length_le (by omega), List.append_nil, List.take_of_length_le (by simp)]
+    rw [List.drop_of_length_le (by wr_omega), List.append_nil, List.take_of_length_le (by simp)]
 
 wram_def getLimbs (L B : ℕ) (a) {
   v := 0
@@ -71,7 +71,7 @@ def getLimbsSpec (w L h : ℕ) : Spec ℕ where
 
 theorem div_pow_pred {x h i : ℕ} (hi : i ≠ 0) :
     x / 2 ^ (h * i) * 2 ^ h + x / 2 ^ (h * (i - 1)) % 2 ^ h = x / 2 ^ (h * (i - 1)) := by
-  obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
+  obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by wr_omega⟩
   rw [Nat.add_sub_cancel, ← div_pow_succ, mul_comm]
   exact Nat.div_add_mod _ _
 
@@ -84,11 +84,11 @@ theorem getLimbs_meets {w L h : ℕ} {p : Program} {f : ℕ}
       [Assn.list a (limbsOf L h x)]⟩ : SInv)) (fun i => i) from L with i
   · sep_run
     all_goals
-      have key : x / 2 ^ (h * i) * 2 ^ h + (limbsOf L h x)[i - 1]'(by simp; omega) =
+      have key : x / 2 ^ (h * i) * 2 ^ h + (limbsOf L h x)[i - 1]'(by simp; wr_omega) =
           x / 2 ^ (h * (i - 1)) := by
-        rw [getElem_limbsOf]; exact div_pow_pred (by omega)
+        rw [getElem_limbsOf]; exact div_pow_pred (by wr_omega)
       have := Nat.div_le_self x (2 ^ (h * (i - 1)))
-      first | exact key | omega
+      first | exact key | wr_omega
   · sep_run
   · exact (Nat.div_eq_of_lt (by assumption : x < 2 ^ (h * L))).symm
 
@@ -103,7 +103,7 @@ def encode (L h : ℕ) (xs : List ℕ) : List ℕ := xs.flatMap (limbsOf L h)
   | nil => simp [encode]
   | cons x xs ih =>
     simp only [encode, List.flatMap_cons, List.length_append, length_limbsOf] at ih ⊢
-    rw [ih, List.length_cons, Nat.mul_add_one]; omega
+    rw [ih, List.length_cons, Nat.mul_add_one]; wr_omega
 
 theorem list_encode_drop {L h : ℕ} {x : List ℕ} {i : ℕ} (hi : i < x.length) (a : ℕ) :
     Assn.list a (encode L h (x.drop i)) =
@@ -135,8 +135,8 @@ theorem buildF_succ {x : List ℕ} {i : ℕ} (hi : i < x.length) :
   · subst hq; simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
   · rw [dite_eq_right_iff.mpr (fun h => absurd h hq)]
     by_cases hq' : q < i
-    · rw [ite_eq_left hq', ite_eq_left (by omega)]
-    · rw [ite_eq_right hq', ite_eq_right (by omega)]
+    · rw [ite_eq_left hq', ite_eq_left (by wr_omega)]
+    · rw [ite_eq_right hq', ite_eq_right (by wr_omega)]
 
 theorem list_encode_zero (L h : ℕ) (x : List ℕ) :
     Assn.list 0 (encode L h x) =
@@ -199,14 +199,14 @@ theorem wideBuild_meets {w L h D : ℕ} {p : Program} {f putK trW : ℕ}
     (fun t => x.length - t.1) from ⟨0, 0, hp, ks⟩ with ⟨i, a, hp₁, ks₁⟩
   · have hks : ∀ k ∈ limbsOf D h i, k < 2 ^ h := fun k hk => lt_of_mem_limbsOf hk
     have hK : D * (L + 2 ^ h) ≤ (x.length - i) * (D * (L + 2 ^ h)) :=
-      Nat.le_mul_of_pos_left _ (by omega)
+      Nat.le_mul_of_pos_left _ (by wr_omega)
     have hsplit : (x.length - i) * (D * (L + 2 ^ h)) =
         (x.length - (i + 1)) * (D * (L + 2 ^ h)) + D * (L + 2 ^ h) := by
-      rw [show x.length - i = x.length - (i + 1) + 1 by omega]; ring
+      rw [show x.length - i = x.length - (i + 1) + 1 by wr_omega]; ring
     have haL : a + L ≤ L * x.length := by
       rw [hinv_1, show i * L + L = L * (i + 1) by ring]; exact Nat.mul_le_mul_left _ hcond
     have hkey : keyOf h (limbsOf D h i) = i := by
-      rw [keyOf_limbsOf]; exact Nat.mod_eq_of_lt (by omega)
+      rw [keyOf_limbsOf]; exact Nat.mod_eq_of_lt (by wr_omega)
     sep_step
     sep_apply list_encode_drop hcond a
     sep_apply trie_len L h D rt i (buildF x i)
@@ -214,9 +214,9 @@ theorem wideBuild_meets {w L h D : ℕ} {p : Program} {f putK trW : ℕ}
     sep_apply list_encode_take hcond hinv_1
     sep_run
     all_goals first
-      | omega
+      | wr_omega
       | (rw [hkey]; exact buildF_succ hcond)
-  · have hi : i = x.length := by omega
+  · have hi : i = x.length := by wr_omega
     subst hi
     sep_run
 
@@ -227,7 +227,7 @@ theorem list_drop_split {zs : List ℕ} {a L i : ℕ} (h : (i + 1) * L ≤ zs.le
       Assn.list a ((zs.drop (i * L)).take L) * Assn.list (a + L) (zs.drop ((i + 1) * L)) := by
   conv_lhs => rw [← List.take_append_drop L (zs.drop (i * L))]
   rw [Assn.list_append, List.drop_drop, List.length_take, List.length_drop,
-    Nat.min_eq_left (by rw [Nat.add_one_mul] at h; omega), Nat.add_one_mul]
+    Nat.min_eq_left (by rw [Nat.add_one_mul] at h; wr_omega), Nat.add_one_mul]
 
 theorem list_out_zero (L h d : ℕ) (g : ℕ → ℕ) (zs : List ℕ) :
     Assn.list d zs =
@@ -289,9 +289,9 @@ theorem wideOut_meets {w L h D : ℕ} {p : Program} {f putK trR : ℕ}
       rw [hinv_1, mul_comm L n, add_assoc, ← Nat.add_one_mul]
       exact Nat.add_le_add_left (Nat.mul_le_mul_right _ hcond) _
     have hkey : keyOf h (limbsOf D h i) = i := by
-      rw [keyOf_limbsOf]; exact Nat.mod_eq_of_lt (by omega)
+      rw [keyOf_limbsOf]; exact Nat.mod_eq_of_lt (by wr_omega)
     have hlen : ((zs.drop (i * L)).take L).length = L := by
-      simp only [List.length_take, List.length_drop]; rw [Nat.add_one_mul] at hiL; omega
+      simp only [List.length_take, List.length_drop]; rw [Nat.add_one_mul] at hiL; wr_omega
     have hks : ∀ k ∈ limbsOf D h i, k < 2 ^ h := fun k hk => lt_of_mem_limbsOf hk
     sep_step
     sep_apply list_drop_split (zs := zs) (a := a) (L := L) (i := i) hiL
@@ -299,7 +299,7 @@ theorem wideOut_meets {w L h D : ℕ} {p : Program} {f putK trR : ℕ}
     sep_step
     sep_apply list_encode_range (L := L) (h := h) (g := g) hinv_1 hkey
     sep_run
-  · have hi : i = n := by omega
+  · have hi : i = n := by wr_omega
     subst hi
     sep_run
 
@@ -325,11 +325,11 @@ theorem moveDown_set {zs : List ℕ} {k m i : ℕ} (hz : zs.length = k + m) (hi 
     (hlt : k + i < ((zs.drop k).take i ++ zs.drop i).length) :
     ((zs.drop k).take i ++ zs.drop i).set i (((zs.drop k).take i ++ zs.drop i)[k + i]) =
       (zs.drop k).take (i + 1) ++ zs.drop (i + 1) := by
-  have hti : ((zs.drop k).take i).length = i := by simp; omega
-  refine WordRAM.Std.set_take_append_drop (by simp; omega) (by simp) ?_
-  rw [List.getElem_append_right (by omega), List.getElem_drop, List.getElem_drop]
+  have hti : ((zs.drop k).take i).length = i := by simp; wr_omega
+  refine WordRAM.Std.set_take_append_drop (by simp; wr_omega) (by simp) ?_
+  rw [List.getElem_append_right (by wr_omega), List.getElem_drop, List.getElem_drop]
   congr 1
-  omega
+  wr_omega
 
 theorem moveDown_meets {w : ℕ} {p : Program} {f : ℕ}
     (hp : p.procs[f]? = some moveDown) :
@@ -401,17 +401,17 @@ theorem entryPre_meets {w L h D N oR oK oF oH : ℕ} {p : Program} {f build putL
       (72 * D + 17 * L + 80) * x.1.length + 22 * L + 60) := by
   have hB := wideBuild_meets hb hput htr
   sep_enter ⟨x, m⟩
-  have hn : L * x.length / L = x.length := Nat.mul_div_cancel_left _ (by omega)
-  have hrt : L * x.length + oR ≠ 0 := by omega
+  have hn : L * x.length / L = x.length := Nat.mul_div_cancel_left _ (by wr_omega)
+  have hrt : L * x.length + oR ≠ 0 := by wr_omega
   sep_step
   sep_apply trie_fresh (L := L) (h := h) (d := D) hrt (f := fun _ => 0) (fun _ _ => rfl)
   sep_apply free_eq_list (L * x.length + oK) D
   sep_apply free_eq_wides L h (L * x.length + oF) N
-  sep_apply wides_one (L := L) (h := h) (F := L * x.length + oF) (N := N) (i := 0) (by omega)
+  sep_apply wides_one (L := L) (h := h) (F := L * x.length + oF) (N := N) (i := 0) (by wr_omega)
     (fun _ => 0)
   sep_run
   obtain rfl : n = x.length := by rw [hn_1, hn]
-  sep_apply wides_put_one (L := L) (h := h) (F := L * x.length + oF) (N := N) (i := 0) (by omega)
+  sep_apply wides_put_one (L := L) (h := h) (F := L * x.length + oF) (N := N) (i := 0) (by wr_omega)
     (fun _ => 0) x.length
   sep_entail
 
@@ -454,7 +454,7 @@ theorem entryPost_meets {w L h D N R oR oK oF oS : ℕ} {p : Program} {f getL ou
   have hO := wideOut_meets ho hput htr
   sep_enter ⟨l, vals, g, m, ks⟩ with _ hRN hvl hlm
   sep_apply wides_one (L := L) (h := h) (F := len + oF) (N := N) (i := R) hRN vals
-  sep_apply list_at_eq (show len + oF + R * L = len + oS by omega) (limbsOf L h (vals R))
+  sep_apply list_at_eq (show len + oF + R * L = len + oS by wr_omega) (limbsOf L h (vals R))
   sep_apply free_split (a := hp) hlm
   rw [hvl]
   sep_run

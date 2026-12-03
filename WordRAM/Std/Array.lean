@@ -84,11 +84,11 @@ theorem copyDown_set {zs : List ℕ} {k n i : ℕ} (hz : zs.length = k + n) (hi 
     (zs.take (k + i) ++ (zs.take n).drop i).set (k + (i - 1))
         (zs.take (k + i) ++ (zs.take n).drop i)[i - 1] =
       zs.take (k + (i - 1)) ++ (zs.take n).drop (i - 1) := by
-  obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
+  obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by wr_omega⟩
   simp only [Nat.add_sub_cancel]
-  have hkj : k + j < zs.length := by omega
-  have hj : j < (zs.take n).length := by simp; omega
-  rw [List.getElem_append_left (by simp; omega), List.getElem_take]
+  have hkj : k + j < zs.length := by wr_omega
+  have hj : j < (zs.take n).length := by simp; wr_omega
+  rw [List.getElem_append_left (by simp; wr_omega), List.getElem_take]
   generalize hv : zs[j] = v
   have e : zs.take (k + (j + 1)) = zs.take (k + j) ++ [zs[k + j]] := by
     rw [← Nat.add_assoc, List.take_add_one, List.getElem?_eq_getElem hkj]; rfl
@@ -160,7 +160,7 @@ theorem equal_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some e
     12 * (xs.length - i) + 2, [Assn.list a xs, Assn.list b ys]⟩
   · sep_run
     · rw [List.take_add_one, List.take_add_one, hinv_1, List.getElem?_eq_getElem hhi,
-        List.getElem?_eq_getElem (by omega), hcond]
+        List.getElem?_eq_getElem (by wr_omega), hcond]
     · split
       · rename_i he; subst he; exact absurd rfl hcond
       · rfl
@@ -201,20 +201,20 @@ theorem revAt_step {xs L : List ℕ} {i : ℕ} (hL : L.length = xs.length)
       xs.getD (xs.length - 1 - j) 0 else xs.getD j 0 := fun j hj =>
     (List.getD_eq_getElem L 0 hj).symm.trans (h j (hL ▸ hj))
   intro k hk
-  rw [List.getD_eq_getElem _ _ (by simp; omega)]
+  rw [List.getD_eq_getElem _ _ (by simp; wr_omega)]
   simp only [List.getElem_set, e]
-  split_ifs <;> first | rfl | omega | (congr 1; omega)
+  split_ifs <;> first | rfl | wr_omega | (congr 1; wr_omega)
 
 /-- After the last swap, the list is the reverse. -/
 theorem revAt_done {xs L : List ℕ} {i : ℕ} (hL : L.length = xs.length)
     (hi : xs.length - i ≤ i + 1) (h : RevAt xs L i) : L = xs.reverse := by
   refine List.ext_getElem (by simp [hL]) fun k h₁ h₂ => ?_
-  have := h k (by omega)
+  have := h k (by wr_omega)
   rw [List.getD_eq_getElem _ _ h₁] at this
   rw [this, List.getElem_reverse]
   split_ifs
   · exact List.getD_eq_getElem _ _ _
-  · rw [List.getD_eq_getElem _ _ (by omega)]; congr 1; omega
+  · rw [List.getD_eq_getElem _ _ (by wr_omega)]; congr 1; wr_omega
 
 theorem reverse_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some reverse) :
     Meets w p f ((reverseSpec w).withCost fun xs _ => 21 * xs.length + 20) := by
@@ -229,7 +229,7 @@ theorem reverse_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some
   · sep_run
     exact revAt_done hinv_1 hcond hinv_2
   · intro k hk
-    simp [show ¬ xs.length ≤ k by omega]
+    simp [show ¬ xs.length ≤ k by wr_omega]
 
 theorem reverse_meetsO {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some reverse) :
     MeetsO w p f (reverseSpec w) fun xs _ => xs.length + 1 :=
@@ -297,15 +297,15 @@ theorem argmax_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some 
     · intro j hj
       rcases Nat.lt_or_ge j i with hj' | hj'
       · exact (hinv_2 j hj').trans (by rw [hg]; exact hcond_1.le)
-      · rw [show j = i by omega]
+      · rw [show j = i by wr_omega]
     · intro j hj
       exact lt_of_le_of_lt (hinv_2 j hj) (by rw [hg]; exact hcond_1)
     · intro j hj
       rcases Nat.lt_or_ge j i with hj' | hj'
       · exact hinv_2 j hj'
-      · rw [show j = i by omega, hg]; exact hcond_1
+      · rw [show j = i by wr_omega, hg]; exact hcond_1
   · sep_run
-    exact fun j hj => hinv_2 j (by omega)
+    exact fun j hj => hinv_2 j (by wr_omega)
 
 theorem argmax_meetsO {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some argmax) :
     MeetsO w p f (argmaxSpec w) fun xs _ => xs.length + 1 :=
@@ -344,10 +344,10 @@ theorem prefixSums_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = s
   sep_for fun i => ⟨[a, xs.length, (xs.take i).sum, i], i ≤ xs.length, 13 * (xs.length - i) + 2,
     [Assn.list a ((prefixSumList xs).take i ++ xs.drop i)]⟩
   · sep_run
-    · rw [getElem_take_append_drop (by omega) hP.symm, ← List.sum_take_succ xs i hhi]
+    · rw [getElem_take_append_drop (by wr_omega) hP.symm, ← List.sum_take_succ xs i hhi]
       exact lt_of_le_of_lt (sum_take_le xs _) h_1
-    · refine set_take_append_drop (by omega) hP.le ?_
-      rw [getElem_prefixSumList, hs, getElem_take_append_drop (by omega) hP.symm,
+    · refine set_take_append_drop (by wr_omega) hP.le ?_
+      rw [getElem_prefixSumList, hs, getElem_take_append_drop (by wr_omega) hP.symm,
         List.sum_take_succ xs i hhi]
   · sep_run
 
@@ -377,7 +377,7 @@ theorem copySlice_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = so
   sep_for fun t => ⟨[s, i, d, k, m, t], t ≤ m, 12 * (m - t) + 2,
     [Assn.list s A, Assn.list d (D.take k ++ (((A.drop i).take m).take t ++ D.drop (k + t)))]⟩
   · sep_run
-    exact set_offset (by simp; omega) (by simp; omega) (by simp)
+    exact set_offset (by simp; wr_omega) (by simp; wr_omega) (by simp)
   · sep_run
 
 theorem copySlice_meetsO {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = some copySlice) :

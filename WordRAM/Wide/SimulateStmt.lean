@@ -120,7 +120,7 @@ def KS (c : Cfg) (A : ℕ) : ℕ := KE c A + 50 * c.D + 40 * c.L + 100
 /-- The new cells of one guest step. -/
 def Sp (c : Cfg) : ℕ := c.N * c.L + c.D * (c.L + 2 ^ c.h)
 
-theorem KE_le_KS (c : Cfg) (A : ℕ) : KE c A ≤ KS c A := by simp only [KS]; omega
+theorem KE_le_KS (c : Cfg) (A : ℕ) : KE c A ≤ KS c A := by simp only [KS]; wr_omega
 
 theorem mul_add_le {K E n d : ℕ} (hE : E ≤ K) (hd : d ≤ K) : E * n + d ≤ K * (n + 1) := by
   rw [Nat.mul_add_one]; exact Nat.add_le_add (Nat.mul_le_mul_right _ hE) hd
@@ -186,7 +186,7 @@ theorem copyS_triR {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w
       (c.copyS fr s fr' s')
       (Assn.list (ρ₀ fr + s * c.L) xs * Assn.list (ρ₀ fr' + s' * c.L) xs * Fr) := by
   have hw1 : 1 < 2 ^ w := by
-    have := hc.h_lt; exact Nat.one_lt_two_pow (by omega)
+    have := hc.h_lt; exact Nat.one_lt_two_pow (by wr_omega)
   have hcall := TriR.call (ρ₀ := ρ₀) (args := [c.slot fr s, c.slot fr' s', .const c.L])
     (x := (xs, ys)) (vs := [ρ₀ fr + s * c.L, ρ₀ fr' + s' * c.L, c.L])
     (H := $ ((17 * xs.length + 10 : ℕ) : ℤ) *
@@ -198,7 +198,7 @@ theorem copyS_triR {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w
         (EvalsArgs.cons (EvalsTo.const hL) EvalsArgs.nil))) ?_ ?_
   · refine hcall.conseq ?_ (Assn.le_mul_gc _)
     rw [hx]
-    exact credits_le_gc_mul2 (by simp only [argsSize, Cfg.slot, Expr.size]; omega) (le_of_eq' rfl)
+    exact credits_le_gc_mul2 (by simp only [argsSize, Cfg.slot, Expr.size]; wr_omega) (le_of_eq' rfl)
   · simp only [Spec.withCost, WordRAM.Std.copySpec]
     rw [hx]
     sep_entail
@@ -211,11 +211,11 @@ theorem copyS_triR {c : Cfg} {w w' : ℕ} {p : Program} {A : ℕ} (hc : c.Ok w w
 theorem slot_bounds {c : Cfg} {w F : ℕ} (hF : F + c.N * c.L < 2 ^ w) {s : ℕ} (hs : s < c.N) :
     s * c.L < 2 ^ w ∧ F + s * c.L < 2 ^ w ∧ F + s * c.L + c.L ≤ F + c.N * c.L := by
   have : s * c.L + c.L ≤ c.N * c.L := by rw [← Nat.add_one_mul]; exact Nat.mul_le_mul_right _ hs
-  omega
+  wr_omega
 
 theorem L_lt {c : Cfg} {w F : ℕ} (hF : F + c.N * c.L < 2 ^ w) (hN : 0 < c.N) : c.L < 2 ^ w := by
   have : c.L ≤ c.N * c.L := Nat.le_mul_of_pos_left _ hN
-  omega
+  wr_omega
 
 theorem update_facts {c : Cfg} {w' : ℕ} {vals : ℕ → ℕ} {regs : ℕ → ℕ} {r v : ℕ}
     (hregs : ∀ i < c.R, vals i = regs i) (hb : ∀ i < c.N, vals i < 2 ^ w') (hv : v < 2 ^ w') :
@@ -240,19 +240,19 @@ theorem sim_assign {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A :
       (simPost c w w' .normal { gst with regs := Function.update gst.regs r v } F rt hp m S) := by
   simp only [Stmt.regBound] at hR
   simp only [stmtDepth] at hN
-  have hr : r < c.R := by omega
-  have hRN : c.R < c.N := by omega
-  have hL := L_lt hF (by omega)
+  have hr : r < c.R := by wr_omega
+  have hRN : c.R < c.N := by wr_omega
+  have hL := L_lt hF (by wr_omega)
   have hv : v < 2 ^ w' := Expr.eval_lt hgw.1 hgw.2 he
   refine sim_of_tri (keepsPosS_of (s := c.stmt (.assign r e))
     ⟨expr_noRand _ _ _ _, trivial⟩ ⟨expr_callsIn _ _ _ _, Or.inl rfl⟩ hk.keeps) rfl
     fun ρ₀ h0 h1 h2 => ?_
   refine tri_simInv fun vals g hregs hb hg _ => ?_
   have hE := expr_sim hc hgw hg (ρ₀ := ρ₀) (by rw [h0]; exact hF) e v c.R (c.R + 1) vals he
-    (by omega) le_rfl (by omega) (by omega) hregs hb
+    (by wr_omega) le_rfl (by wr_omega) (by wr_omega) hregs hb
   rw [h0, h2] at hE
   obtain ⟨hR1, hR2, -⟩ := slot_bounds hF hRN
-  obtain ⟨hr1, hr2, -⟩ := slot_bounds hF (show r < c.N by omega)
+  obtain ⟨hr1, hr2, -⟩ := slot_bounds hF (show r < c.N by wr_omega)
   have hseq := TriR.seq_ex (k := ((17 * c.L + 18 : ℕ) : ℤ))
     (Q := ⨆ u : ℕ → ℕ, ⌜(∀ i < c.R, u i = Function.update gst.regs r v i) ∧
       ∀ i < c.N, u i < 2 ^ w'⌝ * (wides c.L c.h F c.N u * trie c.L c.h c.D rt g))
@@ -263,14 +263,14 @@ theorem sim_assign {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A :
       (widesEx c.L c.h F c.N vals1 {c.R, r} * trie c.L c.h c.D rt g)
     rw [h0] at hcp
     refine hcp.conseq ?_ ?_
-    · rw [wides_two hRN (show r < c.N by omega) (by omega)]
+    · rw [wides_two hRN (show r < c.N by wr_omega) (by wr_omega)]
       sep_entail
     · have hu := update_facts (r := r) (fun i hi => (h1lt i hi).trans (hregs i hi)) h1b
         (h1d ▸ hv)
       rw [h1d] at hu
       refine le_trans ?_ (Assn.mul_le_mul_of_le
         (Assn.le_iSup_of (Function.update vals1 r v) (Assn.le_pure_mul hu le_rfl)) le_rfl)
-      rw [← wides_put_two hRN (show r < c.N by omega) (by omega), h1d]
+      rw [← wides_put_two hRN (show r < c.N by wr_omega) (by wr_omega), h1d]
       sep_entail
   refine Tri.conseq (TriR.conseq (P' := $ ((KS c A * (e.size + 1) : ℕ) : ℤ) *
       (wides c.L c.h F c.N vals * trie c.L c.h c.D rt g * Assn.free hp m))
@@ -278,8 +278,8 @@ theorem sim_assign {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A :
   · rw [credits_three, mul_assoc ($ ((1 + KE c A * e.size + (17 * c.L + 18) : ℕ) : ℤ))]
     refine credits_le_gc_mul ?_ (Assn.le_mul_gc _)
     have := mul_add_le (n := e.size) (KE_le_KS c A) (show 1 + (17 * c.L + 18) ≤ KS c A by
-      simp only [KS, KE]; omega)
-    omega
+      simp only [KS, KE]; wr_omega)
+    wr_omega
   · rw [mul_assoc]; exact Assn.le_mul_gc _
   · simp only [simPostR, simInv]
     sep_entail
@@ -321,7 +321,7 @@ theorem sim_ret {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : �
     fun ρ₀ h0 h1 h2 => ?_
   refine tri_simInv fun vals g hregs hb hg _ => ?_
   have hE := expr_sim hc hgw hg (ρ₀ := ρ₀) (by rw [h0]; exact hF) e v c.R (c.R + 1) vals he
-    (by omega) le_rfl (by omega) (by omega) hregs hb
+    (by wr_omega) le_rfl (by wr_omega) (by wr_omega) hregs hb
   rw [h0, h2] at hE
   have hE' : TriR w p ρ₀ ($ ((KE c A * e.size : ℕ) : ℤ) *
       (wides c.L c.h F c.N vals * trie c.L c.h c.D rt g) * Assn.free hp m) (c.expr c.R (c.R + 1) e)
@@ -335,7 +335,7 @@ theorem sim_ret {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : �
     simp only [simPostR, simInv, Expr.size]
     sep_entail
   refine hseq.conseq (fun ρ => ?_) fun o ρ => Assn.le_mul_gc _
-  have := mul_add_le (n := e.size) (KE_le_KS c A) (show 1 + 2 ≤ KS c A by simp only [KS, KE]; omega)
+  have := mul_add_le (n := e.size) (KE_le_KS c A) (show 1 + 2 ≤ KS c A by simp only [KS, KE]; wr_omega)
   sep_entail
 
 /-! ### `nop` -/
@@ -364,11 +364,11 @@ theorem sim_store {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : 
       (simPost c w w' .normal { gst with mem := Function.update gst.mem x v } F rt hp m S) := by
   simp only [Stmt.regBound] at hR
   simp only [stmtDepth] at hN
-  have hRN : c.R + 1 < c.N := by omega
-  have hL := L_lt hF (by omega)
+  have hRN : c.R + 1 < c.N := by wr_omega
+  have hL := L_lt hF (by wr_omega)
   have hxw : x < 2 ^ w' := Expr.eval_lt hgw.1 hgw.2 ha
   have hvw : v < 2 ^ w' := Expr.eval_lt hgw.1 hgw.2 he
-  have hw1 : 1 < 2 ^ w := by have := hc.h_lt; exact Nat.one_lt_two_pow (by omega)
+  have hw1 : 1 < 2 ^ w := by have := hc.h_lt; exact Nat.one_lt_two_pow (by wr_omega)
   have hwD : 2 ^ w' ≤ 2 ^ (c.h * c.D) := Nat.pow_le_pow_right (by norm_num) hc.w'_le
   have hDL := hc.D_le
   refine sim_of_tri (keepsPosS_of (s := c.stmt (.store a e))
@@ -376,10 +376,10 @@ theorem sim_store {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : 
     ⟨expr_callsIn _ _ _ _, expr_callsIn _ _ _ _, Or.inr (Or.inr (Or.inr (Or.inl rfl)))⟩ hk.keeps) rfl
     fun ρ₀ h0 h1 h2 => ?_
   refine tri_simInv fun vals g hregs hb hg _ => ?_
-  obtain ⟨hR1, hR2, -⟩ := slot_bounds hF (show c.R < c.N by omega)
+  obtain ⟨hR1, hR2, -⟩ := slot_bounds hF (show c.R < c.N by wr_omega)
   obtain ⟨hS1, hS2, -⟩ := slot_bounds hF hRN
   have hA := expr_sim hc hgw hg (ρ₀ := ρ₀) (by rw [h0]; exact hF) a x c.R (c.R + 2) vals ha
-    (by omega) le_rfl (by omega) (by omega) hregs hb
+    (by wr_omega) le_rfl (by wr_omega) (by wr_omega) hregs hb
   rw [h0, h2] at hA
   have hA' : TriR w p ρ₀ ($ ((KE c A * a.size : ℕ) : ℤ) *
       (wides c.L c.h F c.N vals * trie c.L c.h c.D rt g) * Assn.free hp m) (c.expr c.R (c.R + 2) a)
@@ -387,7 +387,7 @@ theorem sim_store {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : 
         (wides c.L c.h F c.N u * trie c.L c.h c.D rt g * Assn.free hp m)) :=
     (hA.frame _).conseq (Assn.le_mul_gc _)
       (le_of_eq' (by rw [exprPost, Assn.iSup_mul]; simp only [mul_assoc]))
-  set K3 : ℕ := 50 * c.D + 17 * c.L + 50 with hK3
+  wr_set K3 : ℕ := 50 * c.D + 17 * c.L + 50 with hK3
   have hseq := TriR.seq_tri (k := ((1 + KE c A * e.size + K3 : ℕ) : ℤ))
     (t := .seq (c.expr (c.R + 1) (c.R + 2) e)
       (.call 1 c.wr [.reg 2, .const c.D, c.slot 0 c.R, c.slot 0 (c.R + 1), .reg 1]))
@@ -395,7 +395,7 @@ theorem sim_store {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : 
       simPostR c w' .normal { gst with mem := Function.update gst.mem x v } F rt hp m S .normal ρ)
     hA' fun vals1 ⟨h1d, h1lt, h1b⟩ ρ₁ hρ₁ => by
     have hB := expr_sim hc hgw hg (ρ₀ := ρ₁) (by rw [hρ₁ 0 (by decide), h0]; exact hF) e v
-      (c.R + 1) (c.R + 2) vals1 he (by omega) (by omega) (by omega) (by omega)
+      (c.R + 1) (c.R + 2) vals1 he (by wr_omega) (by wr_omega) (by wr_omega) (by wr_omega)
       (fun i hi => (h1lt i hi).trans (hregs i hi)) h1b
     rw [hρ₁ 0 (by decide), hρ₁ 2 (by decide), h0, h2] at hB
     have hB' : TriR w p ρ₁ ($ ((KE c A * e.size : ℕ) : ℤ) *
@@ -413,10 +413,10 @@ theorem sim_store {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : 
       have e0 : ρ₂ 0 = F := by rw [hρ₂ 0 (by decide), hρ₁ 0 (by decide), h0]
       have e1 : ρ₂ 1 = hp := by rw [hρ₂ 1 (by decide), hρ₁ 1 (by decide), h1]
       have e2 : ρ₂ 2 = rt := by rw [hρ₂ 2 (by decide), hρ₁ 2 (by decide), h2]
-      have h2R : vals2 c.R = x := by rw [h2lt c.R (by omega), h1d]
-      have hks : ((limbsOf c.L c.h (vals2 c.R)).take c.D).length = c.D := by simp; omega
+      have h2R : vals2 c.R = x := by rw [h2lt c.R (by wr_omega), h1d]
+      have hks : ((limbsOf c.L c.h (vals2 c.R)).take c.D).length = c.D := by simp; wr_omega
       have hkey : keyOf c.h ((limbsOf c.L c.h (vals2 c.R)).take c.D) = x := by
-        rw [keyOf_take_limbsOf hDL (by rw [h2R]; omega), h2R]
+        rw [keyOf_take_limbsOf hDL (by rw [h2R]; wr_omega), h2R]
       refine (tri_call_of (r := 1) (c := ((10 : ℕ) : ℤ)) hc.hwr
         (H := $ ((50 * c.D + 17 * c.L + 40 : ℕ) : ℤ) *
           (wides c.L c.h F c.N vals2 * trie c.L c.h c.D rt g * Assn.free hp m))
@@ -425,7 +425,7 @@ theorem sim_store {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : 
         (Fr := Assn.list (F + c.R * c.L + c.D) ((limbsOf c.L c.h (vals2 c.R)).drop c.D) *
           widesEx c.L c.h F c.N vals2 {c.R, c.R + 1})
         (EvalsArgs.cons ((EvalsTo.reg 2).congr_val e2)
-          (EvalsArgs.cons (EvalsTo.const (by omega))
+          (EvalsArgs.cons (EvalsTo.const (by wr_omega))
             (EvalsArgs.cons (evalsTo_slot (ρ₀ := ρ₂) c rfl hR1 (by rw [e0]; exact hR2) |>.congr_val
               (by rw [e0]))
               (EvalsArgs.cons (evalsTo_slot (ρ₀ := ρ₂) c rfl hS1 (by rw [e0]; exact hS2) |>.congr_val
@@ -433,26 +433,26 @@ theorem sim_store {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : 
                 (EvalsArgs.cons ((EvalsTo.reg 1).congr_val e1) EvalsArgs.nil))))) ?_ ?_).mono_pre
           fun ρ => le_of_eq ?_
       · simp only [Spec.withCost, trieWriteSpec]
-        rw [wides_two (show c.R < c.N by omega) hRN (by omega), h2d,
+        rw [wides_two (show c.R < c.N by wr_omega) hRN (by wr_omega), h2d,
           slot_split hDL (F + c.R * c.L) (vals2 c.R), hks]
         have hdig : ∀ k ∈ (limbsOf c.L c.h (vals2 c.R)).take c.D, k < 2 ^ c.h :=
           fun k hk => lt_of_mem_limbsOf (List.mem_of_mem_take hk)
-        have hsp : c.D * (c.L + 2 ^ c.h) ≤ m := by omega
+        have hsp : c.D * (c.L + 2 ^ c.h) ≤ m := by wr_omega
         have hkp : F + c.R * c.L + c.D < 2 ^ w := by
-          obtain ⟨-, -, h3⟩ := slot_bounds hF (show c.R < c.N by omega); omega
+          obtain ⟨-, -, h3⟩ := slot_bounds hF (show c.R < c.N by wr_omega); wr_omega
         sep_entail
       · intro hp'
         simp only [trieWriteSpec]
         sep_entail
         rw [hks] at h_2
         rw [hks, hkey]
-        refine le_simPostR vals2 (Function.update g x v) h_1 (by omega) (by simp [e0])
-          (by simp [e2]) (by simp [outRel]) (fun i hi => (h2lt i (by omega)).trans
+        refine le_simPostR vals2 (Function.update g x v) h_1 (by wr_omega) (by simp [e0])
+          (by simp [e2]) (by simp [outRel]) (fun i hi => (h2lt i (by wr_omega)).trans
             ((h1lt i hi).trans (hregs i hi))) h2b (fun a ha => ?_) trivial ?_
         · by_cases hax : a = x
           · subst hax; simp
           · simp [Function.update_of_ne hax, hg a ha]
-        · rw [wides_two (show c.R < c.N by omega) hRN (by omega), h2d,
+        · rw [wides_two (show c.R < c.N by wr_omega) hRN (by wr_omega), h2d,
             slot_split hDL (F + c.R * c.L) (vals2 c.R)]
           simp only [argsSize, Cfg.slot, Expr.size]
           sep_entail
@@ -463,7 +463,7 @@ theorem sim_store {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : 
   refine hseq.conseq (fun ρ => ?_) fun o ρ => ?_
   · have h1 := Nat.mul_le_mul_right a.size (KE_le_KS c A)
     have h2 := Nat.mul_le_mul_right e.size (KE_le_KS c A)
-    have h3 : K3 + 2 ≤ KS c A := by simp only [KS, KE, hK3]; omega
+    have h3 : K3 + 2 ≤ KS c A := by simp only [KS, KE, hK3]; wr_omega
     rw [show KS c A * (a.size + e.size + 1) = KS c A * a.size + KS c A * e.size + KS c A by ring]
     sep_entail
   · sep_entail
@@ -496,21 +496,21 @@ theorem sim_rand {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : �
         regs := Function.update gst.regs r (readWord (wideBits w w' c.h c.D ω) gst.pos w'),
         pos := gst.pos + w' } F rt hp m S) := by
   simp only [Stmt.regBound] at hR
-  have hrN : r < c.N := by omega
-  have hw' : 0 < w' := by have := hW.one_le_top; rw [hW.w'_eq]; omega
+  have hrN : r < c.N := by wr_omega
+  have hw' : 0 < w' := by have := hW.one_le_top; rw [hW.w'_eq]; wr_omega
   obtain ⟨m', hm'⟩ := hpos
   refine TriPos.of_std_family fun ρ₀ n₀ ⟨h0, h1, h2, hn⟩ => ?_
   refine triPos_simInv fun vals g hregs hb hg _ => ?_
   obtain ⟨hr1, hr2, hr3⟩ := slot_bounds hF hrN
   have hrand := randCode_tri (p := p) (ω := ω) hW.top_le hc.h_lt hc.D_le (r := r)
     (zs := limbsOf c.L c.h (vals r)) (P := n₀) (ρ := ρ₀) (k := ((KS c A * 1 : ℕ) : ℤ))
-    (length_limbsOf _ _ _) (by omega) (by rw [h0]; omega)
+    (length_limbsOf _ _ _) (by wr_omega) (by rw [h0]; wr_omega)
   rw [h0] at hrand
   have hn₀ : n₀ = m' * (c.D * w) := by
     rw [hn, hostPos, hm', mul_comm w' m', Nat.mul_div_cancel _ hw']
   have hlimbs := limbsOf_readWord_wideBits hW hc.one_le_h hc.one_le_D hc.D_le hc.h_lt ω m'
   rw [show m' * (c.D * w) = n₀ by rw [hn₀]] at hlimbs
-  set u := readWord (wideBits w w' c.h c.D ω) gst.pos w' with hu
+  wr_set u := readWord (wideBits w w' c.h c.D ω) gst.pos w' with hu
   have huw : u < 2 ^ w' := readWord_lt _ _ _
   refine ((hrand.frame (widesEx c.L c.h F c.N vals {r} * trie c.L c.h c.D rt g *
     Assn.free hp m)).conseq (fun n ρ => ?_) fun o n ρ => ?_)
@@ -526,7 +526,7 @@ theorem sim_rand {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : �
       rw [hn', hostPos, hm', show w' * m' + w' = (m' + 1) * w' by ring, Nat.mul_div_cancel _ hw',
         hn₀]; ring) ?_
     have hfacts := update_facts (r := r) hregs hb huw
-    refine le_simPostR (Function.update vals r u) g le_rfl (by omega)
+    refine le_simPostR (Function.update vals r u) g le_rfl (by wr_omega)
       ((hρ 0 (by decide)).trans h0) ((hρ 2 (by decide)).trans h2) ((hρ 1 (by decide)).trans h1)
       hfacts.1 hfacts.2 hg trivial ?_
     rw [Nat.add_sub_cancel_left, ← wides_put_one hrN, hu, hm', mul_comm w' m', hlimbs]
@@ -547,8 +547,8 @@ theorem test_pos {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : �
         $ ((KE c A * e.size + A + 8 + X : ℕ) : ℤ) * simInv c w' gst F rt hp m φ) (c.testE e)
       (fun o n ρ => ⌜o = .normal⌝ * (⌜ρ 0 = F ∧ ρ 1 = hp ∧ ρ 2 = rt ∧ n = n₀ ∧
         (ρ 3 = 0 ↔ v = 0)⌝ * $ (X : ℤ) * simInv c w' gst F rt hp m fun _ => True)) := by
-  have hL := L_lt hF (by omega)
-  have hRN : c.R < c.N := by omega
+  have hL := L_lt hF (by wr_omega)
+  have hRN : c.R < c.N := by wr_omega
   obtain ⟨hR1, hR2, -⟩ := slot_bounds hF hRN
   have hhw : c.h < 2 ^ w := lt_trans Nat.lt_two_pow_self (Nat.pow_lt_pow_right (by norm_num) hc.h_lt)
   have hkeep : KeepsPosS w p (c.testE e) :=
@@ -558,7 +558,7 @@ theorem test_pos {c : Cfg} {w w' : ℕ} {p : Program} {ω : ℕ → Bool} {A : �
   subst hn
   refine triPos_simInv fun vals g hregs hb hg _ => ?_
   have hE := expr_sim hc hgw hg (ρ₀ := ρ₀) (by rw [h0]; exact hF) e v c.R (c.R + 1) vals he
-    hR le_rfl (by omega) (by omega) hregs hb
+    hR le_rfl (by wr_omega) (by wr_omega) hregs hb
   rw [h0, h2] at hE
   have hE' : TriR w p ρ₀ ($ ((KE c A * e.size : ℕ) : ℤ) *
       (wides c.L c.h F c.N vals * trie c.L c.h c.D rt g) * Assn.free hp m) (c.expr c.R (c.R + 1) e)

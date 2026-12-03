@@ -236,8 +236,8 @@ def copyTSpec : Spec (List ℕ × List ℕ) where
 theorem take_drop_set {xs ys : List ℕ} {i : ℕ} (hi : i < xs.length)
     (h : ys.length = xs.length) :
     (xs.take i ++ ys.drop i).set i xs[i] = xs.take (i + 1) ++ ys.drop (i + 1) := by
-  rw [List.set_append_right _ _ (by simp), List.length_take, min_eq_left (by omega),
-    Nat.sub_self, List.drop_eq_getElem_cons (by omega), List.set_cons_zero]
+  rw [List.set_append_right _ _ (by simp), List.length_take, min_eq_left (by wr_omega),
+    Nat.sub_self, List.drop_eq_getElem_cons (by wr_omega), List.set_cons_zero]
   rw [List.take_add_one, List.getElem?_eq_getElem hi, Option.toList_some, List.append_assoc]
   rfl
 
