@@ -43,8 +43,8 @@ that the definition terminates; it does not limit the running time, which is the
 namespace WordRAM
 
 /-- Binary operations on words. Comparisons give 1 for true and 0 for false. Subtraction stops at
-0, and division or remainder by 0 gives 0, as for `ℕ` in Lean. The bitwise operations and shifts
-are those of the standard word RAM. -/
+0, division by 0 gives 0, and the remainder of `a` by 0 is `a`, as for `ℕ` in Lean. The bitwise
+operations and shifts are those of the standard word RAM. -/
 inductive BinOp
   | add | sub | mul | div | mod | lt | eq | and | or | xor | shiftLeft | shiftRight
   deriving DecidableEq, Repr

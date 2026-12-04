@@ -35,6 +35,11 @@ public import WordRAM.Cost.Dominated
 public import WordRAM.Syntax
 public import WordRAM.Fit
 
+-- Oracle operational semantics and measurability.
+public import WordRAM.Oracle
+public import WordRAM.OracleExec
+public import WordRAM.OracleProb
+
 -- The second layer: a separation logic with time credits.
 public import WordRAM.Sep.Heap
 public import WordRAM.Sep.Assn
@@ -64,6 +69,14 @@ public import WordRAM.Sep.ProbLoop
 public import WordRAM.Sep.ProbSpec
 public import WordRAM.Sep.ProbExamples
 
+-- Oracle procedures in the second layer (separation logic, probability, symbolic executor).
+public import WordRAM.Sep.OracleTri
+public import WordRAM.Sep.OracleSpec
+public import WordRAM.Sep.OracleExec
+public import WordRAM.Sep.OracleExecLoop
+public import WordRAM.Sep.OracleProb
+public import WordRAM.Sep.OracleProbLoop
+public import WordRAM.Sep.OracleProbSpec
 
 -- The symbolic executor of the second layer.
 public import WordRAM.Sep.ExecAttr
@@ -82,6 +95,7 @@ public import WordRAM.Sep.ExecTests
 public import WordRAM.Sep.ExecTests2
 public import WordRAM.Sep.ExecTests5
 public import WordRAM.Sep.GuideExamples
+public import WordRAM.Sep.OracleExamples
 
 -- The standard library: procedures on arrays.
 public import WordRAM.Std.ListFacts
@@ -123,12 +137,26 @@ public import WordRAM.Std.LimbsBits
 public import WordRAM.Std.LimbsShift
 public import WordRAM.Std.LimbsDiv
 
+-- Space: the linear word size, programs without recursion, and the compiler of guarded recursion.
+public import WordRAM.Space
+public import WordRAM.Derec.WordSize
+public import WordRAM.Derec.Depth
+public import WordRAM.Derec.Guard
+public import WordRAM.Derec.Compile
+public import WordRAM.Derec.SimBase
+public import WordRAM.Derec.SimInstr
+public import WordRAM.Derec.SimExec
+public import WordRAM.Derec.Simulate
+public import WordRAM.Derec.Main
+public import WordRAM.Derec.Examples
+
 /-!
 # WordRAM
 
 The root file: it imports every file of the library, so `import WordRAM` gives all of it.
 
-* The model is `WordRAM/Model.lean`, the only file a reader has to trust.
+* The model is `WordRAM/Model.lean`, the only file a reader has to trust. A statement in linear
+  space also uses the two definitions of `WordRAM/Space.lean`.
 * The first layer (`Contract`, `Logic`, `Tactic`, `DataStructure`, `Link`, `Prob…`) proves
   procedures with contracts and Hoare triples with cost bounds.
 * The tools (`Module`, `Cost/Dominated`, `Syntax`, `Fit`) give modules and linking, costs up to
@@ -138,6 +166,11 @@ The root file: it imports every file of the library, so `import WordRAM` gives a
   `WordRAM/Sep/GuideExamples.lean`.
 * `WordRAM/Std/` is a standard library of procedures proved with the second layer, and
   `WordRAM/Wide/` a compiler from programs with wide words to programs with narrow words.
+* `WordRAM/Derec/` is a compiler from programs with recursion to programs without recursion, for
+  statements in linear space.
+* `WordRAM/Oracle*.lean` and `WordRAM/Sep/Oracle*.lean` add oracle procedures (abstract external
+  state threaded beside `State`) to the operational semantics, separation logic, probability
+  triples, and symbolic executor, without changing `WordRAM/Model.lean`.
 
 `README.md` lists the parts, and `GUIDE.md` explains how to use each.
 -/

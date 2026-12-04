@@ -252,14 +252,16 @@ meta partial def foldCasts (e : Lean.Expr) : MetaM Lean.Expr := do
   | .app f a => return mkApp (← foldCasts f) (← foldCasts a)
   | _ => return e
 
-/-- Clean the registers, the pool and the atoms of an `SE` goal, and normalize it. -/
+/-- Clean the registers, the pool, the oracle state, and the atoms of an `SE`/`OSE` goal, and
+normalize it. -/
 meta def cleanSE (g : MVarId) : TacticM (Option MVarId) := g.withContext do
   let some G ← getSEG? g | return some g
   let l ← clean G.l
   let c ← foldCasts (← clean G.c)
   let Hs ← clean G.Hs
   let s ← clean G.s
-  let G' := { G with l := l, c := c, Hs := Hs, s := s }
+  let oracle ← G.oracle.mapM fun (σ, O, ds) => return (σ, O, ← clean ds)
+  let G' := { G with l := l, c := c, Hs := Hs, s := s, oracle := oracle }
   normSE (← g.replaceTargetDefEq G'.expr)
 
 /-- Clean the type of a hypothesis. -/
@@ -327,12 +329,32 @@ where
 
 /-! ### Entry -/
 
-/-- From a goal `Meets w p f S` to the `SE` goal of the body. The hypothesis
-`p.procs[f]? = some body` is found in the context. The named value is introduced by `pat`. -/
+/-- From a goal `Meets w p f S` or `OMeets O w p f S` to the `SE`/`OSE` goal of the body. The
+hypothesis `p.procs[f]? = some body` is found in the context (and for `OMeets`, `O.call f = none`
+is found in the context or proved by `rfl`/`decide`/`simp`). The named value is introduced by `pat`. -/
 meta def enter (g : MVarId) (pat : Option (TSyntax `rintroPat))
     (factNames : Array (TSyntax ``binderIdent) := #[]) :
     StepM (List MVarId) := g.withContext do
-  let find ← applyWith g ``SE.meets
+  let tgt := (← instantiateMVars (← g.getType)).consumeMData
+  let isOracle := tgt.isAppOfArity ``OMeets 7
+  let find ← applyWith g (if isOracle then ``OSE.meets else ``SE.meets)
+  if isOracle then
+    let hO ← find `hO
+    let hOTy ← instantiateMVars (← inferType hO)
+    let mut foundO := false
+    for d in (← getLCtx).decls.toList.reverse do
+      let some d := d | continue
+      if d.isImplementationDetail then continue
+      let s ← (saveState : MetaM Meta.SavedState)
+      if ← isDefEq d.type hOTy then
+        premAssign hO d.toExpr
+        foundO := true
+        break
+      s.restore
+    unless foundO do
+      let mO ← premGoal hO
+      unless ← runTac mO (← `(tactic| first | rfl | decide | simp)) do
+        pushUser [mO]
   let hp ← find `hp
   let hpTy ← instantiateMVars (← inferType hp)
   let mut found := false
@@ -370,6 +392,7 @@ meta def enter (g : MVarId) (pat : Option (TSyntax `rintroPat))
       | _ => throwError "sep_enter: the pattern gives more than one goal"
     | none => pure (← m.intro `x).2
   let (_, m) ← m.intro `args
+  let m ← if isOracle then pure (← m.intro ((← m.getDecl).lctx.getUnusedName `ds)).2 else pure m
   let old ← localIds m
   let some m ← normSE m | return []
   -- the names of the user for the facts of the pre, in their order
@@ -389,20 +412,22 @@ meta def enter (g : MVarId) (pat : Option (TSyntax `rintroPat))
 /-! ### Counter loops -/
 
 /-- The value of the test `e` of a loop under the registers `regs` and the atoms `own` of an
-invariant, with a proof `EvalsToW w (argRegs regs) own.prod e v`; the value is `target` if it
-is given (an equation of the two values is then a side condition). The cells are found first;
+invariant, with a proof `EvalsToW` (or `EvalsToOW` when `isPriv = some ip`); the value is `target`
+if it is given (an equation of the two values is then a side condition). The cells are found first;
 then the evaluation gets the same word facts as a statement (`addFacts`), from
-`EvalsToW.of_regs`. -/
-meta def evalUnder (w regs own e : Lean.Expr) (target : Option Lean.Expr := none) :
-    StepM Val := do
+`EvalsToW.of_regs` / `EvalsToOW.of_regs`. -/
+meta def evalUnder (w regs own e : Lean.Expr) (target : Option Lean.Expr := none)
+    (isPriv : Option Lean.Expr := none) : StepM Val := do
   let some rs ← reduceList? regs | throwError "sep: the registers are not a list{indentExpr regs}"
   let some atoms ← reduceList? own | throwError "sep: the atoms are not a list{indentExpr own}"
   let ctx : ECtx := ⟨w, ← mkAppM ``argRegs #[regs], own, rs.toArray,
-    rs.toArray.map (fun _ => none), atoms, #[]⟩
+    rs.toArray.map (fun _ => none), atoms, #[], isPriv⟩
   let (v, cells) ← (dryEval ctx e : StateRefT (Array Cell) TacticM Lean.Expr).run #[]
   let v := target.getD v
   let H ← assnProd own
-  let lem ← mkAppOptM ``EvalsToW.of_regs #[w, regs, H, e, v]
+  let lem ← match isPriv with
+    | some ip => mkAppOptM ``EvalsToOW.of_regs #[ip, w, regs, H, e, v]
+    | none => mkAppOptM ``EvalsToW.of_regs #[w, regs, H, e, v]
   let .forallE _ innerTy _ _ ← inferType lem |
     throwError "sep: unexpected type of `EvalsToW.of_regs`"
   let inner ← mkFreshExprSyntheticOpaqueMVar innerTy
@@ -413,7 +438,9 @@ meta def evalUnder (w regs own e : Lean.Expr) (target : Option Lean.Expr := none
   m.withContext do
     let ve ← evalE ctx e
     if ← isDefEq ve.v v then m.assign ve.pf
-    else m.assign (← mkAppM ``EvalsTo.congr_val #[ve.pf, ← side (← mkEq ve.v v)])
+    else
+      let congrLem := if isPriv.isSome then ``EvalsToO.congr_val else ``EvalsTo.congr_val
+      m.assign (← mkAppM congrLem #[ve.pf, ← side (← mkEq ve.v v)])
   return { v, pf := mkApp lem inner }
 
 /-- Whether `e` is built from variables, numerals, arithmetic and `List.length` only. A
@@ -451,9 +478,12 @@ meta def forStep (g : MVarId) (Jstx : Syntax) (pat : Option (TSyntax `rintroPat)
   let la := loop.getAppArgs
   let (r, lo, hi, body) := (la[0]!, la[1]!, la[2]!, la[3]!)
   let β ← mkFreshTypeMVar
+  let invTy := match G.oracle with
+    | some (σ, _, _) => mkApp (mkConst ``OSInv) σ
+    | none => mkConst ``SInv
   let Jty ← match pat with
-    | some _ => mkArrow natTy (← mkArrow β (mkConst ``SInv))
-    | none => mkArrow natTy (mkConst ``SInv)
+    | some _ => mkArrow natTy (← mkArrow β invTy)
+    | none => mkArrow natTy invTy
   let J ← instantiateMVars (← elabTermEnsuringType Jstx Jty)
   let β ← instantiateMVars β
   let rN ← natOf r
@@ -470,10 +500,10 @@ meta def forStep (g : MVarId) (Jstx : Syntax) (pat : Option (TSyntax `rintroPat)
   let tFix := match t? with | some t => [(`t, t)] | none => []
   let b₀ ← if pat.isSome then mkVal β else pure (mkConst ``Unit.unit)
   let (rule, bFix) := match pat, t? with
-    | some _, some _ => (``SE.for_seq_any_words, [(`b₀, b₀)])
-    | some _, none => (``SE.for_any_words, [(`b₀, b₀)])
-    | none, some _ => (``SE.for_seq_words, [])
-    | none, none => (``SE.for_words, [])
+    | some _, some _ => (G.lem "for_seq_any_words", [(`b₀, b₀)])
+    | some _, none => (G.lem "for_any_words", [(`b₀, b₀)])
+    | none, some _ => (G.lem "for_seq_words", [])
+    | none, none => (G.lem "for_words", [])
   let find ← applyWith P.g rule
     ([(`J, J), (`r, r), (`lo, lo), (`hi, hi), (`body, body), (`i₀, vlo.v), (`n, vhi.v),
       (`A, A), (`B, B)] ++ tFix ++ bFix)
@@ -491,17 +521,21 @@ meta def forStep (g : MVarId) (Jstx : Syntax) (pat : Option (TSyntax `rintroPat)
   premAssign (← find `hlo) vlo.pf
   premAssign (← find `hA) (← mkEqRefl A)
   premAssign (← find `hB) (← mkEqRefl B)
+  let regsProj := if G.isOracle then ``OSInv.regs else ``SInv.regs
   premAssign (← find `hr) (← lamJ fun Ji => do
     mkDecideProof (← clean (← mkAppM ``LT.lt #[r, ← mkAppM ``List.length
-      #[← mkAppM ``SInv.regs #[Ji]]])))
+      #[← mkAppM regsProj #[Ji]]])))
   premAssign (← find `hJr) (← lamJ fun Ji => do
-    mkEqRefl (← clean (← mkAppM ``SInv.regs #[Ji])))
-  -- the entry: registers, fact, and atoms
+    mkEqRefl (← clean (← mkAppM regsProj #[Ji])))
+  -- the entry: registers, oracle state, fact, and atoms
   let hl ← find `hl
+  let hds? ← if G.isOracle then some <$> find `hds else pure none
   let hf ← find `hf
   let hentG ← premGoal (← find `hent)
   let ((), st) ← (do
       premAssign hl (← solvePure (← clean (← instantiateMVars (← inferType hl))))
+      if let some hds := hds? then
+        premAssign hds (← solvePure (← clean (← instantiateMVars (← inferType hds))))
       premAssign hf (← solvePure (← clean (← instantiateMVars (← inferType hf))))
       entLoop (← toEntGoal hentG) : EntM Unit).run {}
   let left ← entFinish st
@@ -530,11 +564,16 @@ meta def forStep (g : MVarId) (Jstx : Syntax) (pat : Option (TSyntax `rintroPat)
   hhi.withContext do
     let t ← clean (← instantiateMVars (← hhi.getType))
     let some (regs, own, n) := (do
-      guard (t.isAppOfArity ``EvalsToW 5)
-      let a := t.getAppArgs
-      pure (a[1]!.appArg!, a[2]!.appArg!, a[4]!)) |
+      if G.isOracle then
+        guard (t.isAppOfArity ``EvalsToOW 6)
+        let a := t.getAppArgs
+        pure (a[2]!.appArg!, a[3]!.appArg!, a[5]!)
+      else
+        guard (t.isAppOfArity ``EvalsToW 5)
+        let a := t.getAppArgs
+        pure (a[1]!.appArg!, a[2]!.appArg!, a[4]!)) |
         throwError "sep_for: unexpected goal{indentExpr t}"
-    hhi.assign (← evalUnder G.w regs own hi (some n)).pf
+    hhi.assign (← evalUnder G.w regs own hi (some n) G.isPriv?).pf
   -- the body and the rest
   let mb ← premGoal (← find `hbody)
   let mb ← cleanup P mb
@@ -577,20 +616,26 @@ meta def whileStep (g : MVarId) (Istx μstx : Syntax) (a₀stx : Option Syntax)
   let g := Pw.g
   g.withContext do
   let α ← mkFreshTypeMVar
-  let I ← instantiateMVars (← elabTermEnsuringType Istx (← mkArrow α (mkConst ``SInv)))
+  let invTy := match G.oracle with
+    | some (σ, _, _) => mkApp (mkConst ``OSInv) σ
+    | none => mkConst ``SInv
+  let I ← instantiateMVars (← elabTermEnsuringType Istx (← mkArrow α invTy))
   let α ← instantiateMVars α
   let μ ← instantiateMVars (← elabTermEnsuringType μstx (← mkArrow α natTy))
   let a₀ ← match a₀stx with
     | some t => instantiateMVars (← elabTermEnsuringType t α)
     | none => mkVal α
   let tFix := match t? with | some t => [(`t, t)] | none => []
-  let find ← applyWith g (if t?.isSome then ``SE.while_seq_words else ``SE.while_words)
+  let find ← applyWith g (G.lem (if t?.isSome then "while_seq_words" else "while_words"))
     ([(`μ, μ), (`I, I), (`a₀, a₀), (`e, e), (`body, body)] ++ tFix)
   let hl ← find `hl
+  let hds? ← if G.isOracle then some <$> find `hds else pure none
   let hf ← find `hf
   let hentG ← premGoal (← find `hent)
   let ((), st) ← (do
       premAssign hl (← solvePure (← clean (← instantiateMVars (← inferType hl))))
+      if let some hds := hds? then
+        premAssign hds (← solvePure (← clean (← instantiateMVars (← inferType hds))))
       entLoop (← toEntGoal hentG)
       premAssign hf (← solvePure (← clean (← instantiateMVars (← inferType hf))))
       : EntM Unit).run {}
@@ -616,9 +661,9 @@ meta def whileStep (g : MVarId) (Istx μstx : Syntax) (a₀stx : Option Syntax)
   -- the test under the invariant at `a`
   let some (evTy, _) := (← whnfR (Pc.bindingBody!.instantiate1 (mkNatLit 0))).app2? ``And |
     throwError "sep_while: unexpected goal{indentExpr t}"
-  let regs := (evTy.getArg! 1).appArg!
-  let own := (evTy.getArg! 2).appArg!
-  let v ← evalUnder G.w regs own e
+  let regs := (evTy.getArg! (if G.isOracle then 2 else 1)).appArg!
+  let own := (evTy.getArg! (if G.isOracle then 3 else 2)).appArg!
+  let v ← evalUnder G.w regs own e none G.isPriv?
   let inst ← whnfR (P.beta #[v.v]).headBeta
   let some (_, rest) := inst.app2? ``And | throwError "sep_while: unexpected goal{indentExpr inst}"
   let some (tyB, tyC) := (← whnfR rest).app2? ``And |
@@ -655,7 +700,7 @@ meta def wordsStep (g : MVarId) : StepM (List MVarId) := do
     let r ← g.withContext do
       let s ← (saveState : TacticM Tactic.SavedState)
       try
-        let find ← applyWith g ``SE.atom_words [(`pre, ← atomsLit (hs.take i)),
+        let find ← applyWith g (G.lem "atom_words") [(`pre, ← atomsLit (hs.take i)),
           (`post, ← atomsLit (hs.drop (i + 1))), (`A, hs[i]!)]
         let m ← premGoal (← find `h)
         let m ← introClean m `hwords
@@ -668,7 +713,7 @@ meta def wordsStep (g : MVarId) : StepM (List MVarId) := do
   let g₀ := g
   let some regs ← g₀.withContext do reduceList? G.l | return [g₀]
   let (hl, m) ← g₀.withContext do
-    let find ← applyWith g₀ ``SE.regs_words []
+    let find ← applyWith g₀ (G.lem "regs_words") []
     (← premGoal (← find `h)).intro `hregs
   g := m
   let len ← g.withContext do mkAppM ``List.length #[G.l]
@@ -735,6 +780,10 @@ syntax ident " := " term : sepReg
 atoms, the statement and the post. -/
 syntax "⟬" sepReg,* " | " term " | " term "⟭ " term:max " ⟬" term "⟭" : term
 
+/-- The display of `OSE O w p names l ds c Hs s Q`: the registers with their names, the oracle
+state, the pool, the atoms, the statement and the post. -/
+syntax "⟬" sepReg,* " | " term " | " term " | " term "⟭ " term:max " ⟬" term "⟭" : term
+
 open PrettyPrinter Delaborator SubExpr in
 /-- The elements of a list literal at the current position. -/
 meta partial def delabElems : ℕ → DelabM (List Term)
@@ -765,5 +814,28 @@ meta def delabSE : Delab := do
   let regs ← (names.zip vs).toArray.mapM fun (n, v) =>
     `(sepReg| $(mkIdent (Name.mkSimple n)):ident := $v)
   `(⟬ $regs,* | $c | $hs ⟭ $s ⟬$q⟭)
+
+open PrettyPrinter Delaborator SubExpr in
+/-- Show an `OSE` goal with the names of the registers and the oracle state. -/
+@[delab app.WordRAM.OSE]
+meta def delabOSE : Delab := do
+  let e ← getExpr
+  unless e.getAppNumArgs == 11 do failure
+  let args := e.getAppArgs
+  let some ns ← listLit? args[4]! | failure
+  let names ← ns.mapM fun n => match n with
+    | .lit (.strVal s) => pure s
+    | _ => failure
+  let some vals ← listLit? args[5]! | failure
+  unless names.length == vals.length do failure
+  let vs ← withNaryArg 5 (delabElems vals.length)
+  let ds ← withNaryArg 6 delab
+  let c ← withNaryArg 7 delab
+  let hs ← withNaryArg 8 delab
+  let s ← withNaryArg 9 delab
+  let q ← withNaryArg 10 delab
+  let regs ← (names.zip vs).toArray.mapM fun (n, v) =>
+    `(sepReg| $(mkIdent (Name.mkSimple n)):ident := $v)
+  `(⟬ $regs,* | $ds | $c | $hs ⟭ $s ⟬$q⟭)
 
 end WordRAM

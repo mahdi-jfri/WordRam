@@ -44,6 +44,7 @@ halts on `input` with output `out` after `cost` steps.
 | Costs | `WordRAM/Cost/`, `WordRAM/Fit.lean` | costs up to a constant, values that fit in a word |
 | Standard library | `WordRAM/Std/` | arrays, search, sorting, stacks and queues, union-find, adjacency arrays, breadth-first search, long-number arithmetic |
 | Wide words | `WordRAM/Wide/` | any program for a machine with wider words, run on the model with the same output and failure probability |
+| Linear space | `WordRAM/Space.lean`, `WordRAM/Derec/` | the word size `linearWordSize`, at which a run reaches linear memory; programs without recursion, whose call stack is bounded; a compiler from any program whose call stack fits in memory to a program without recursion, with no depth to prove for guarded (logarithmic-depth) recursion |
 
 Every rule and every tactic step is a theorem about runs of the model, so none of this adds
 anything to trust. `GUIDE.md` explains how to use each part, with a complete example.

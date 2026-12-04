@@ -114,10 +114,10 @@ meta def AGoal.expr (k : AGoal) (hs : List Lean.Expr) : MetaM Lean.Expr := do
       (← assnProd (← mkListLit assnTy hs))
     mkAppM ``LE.le #[P, R]
 
-/-- The name of a lemma for the kind `k`: `SE.n` or `SepLe.n`. -/
+/-- The name of a lemma for the kind `k`: `SE.n`, `OSE.n`, or `SepLe.n`. -/
 meta def AGoal.lem (k : AGoal) (n : String) : Name :=
   match k with
-  | .se _ => Name.mkStr `WordRAM.SE n
+  | .se G => G.lem n
   | .le .. => Name.mkStr `WordRAM.SepLe n
 
 /-- Apply the lemma `n` of the kind `k` to `g`, which has the atoms `hs`, with the arguments

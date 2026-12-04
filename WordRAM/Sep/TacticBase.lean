@@ -2,6 +2,7 @@ module
 
 public import WordRAM.Sep.EntailRules
 public import WordRAM.Sep.ExecLoopAny
+public import WordRAM.Sep.OracleExecLoop
 public import WordRAM.Fit
 public import WordRAM.Sep.FastOmega
 public import WordRAM.Sep.FastLinarith
@@ -214,16 +215,18 @@ meta def renameFacts (g : MVarId) (old : Std.HashSet FVarId)
 
 /-- The definitions that `clean` unfolds. -/
 meta def cleanDecls : List Name :=
-  [``SInv.assn, ``SInv.setReg, ``outcomePost, ``SE.loopPost, ``Spec.below]
+  [``SInv.assn, ``SInv.setReg, ``outcomePost, ``SE.loopPost, ``Spec.below,
+   ``OSInv.assn, ``OSInv.setReg, ``outcomePostO, ``OSE.loopPost, ``OSpec.below]
 
 /-- `cleanHeads`, once computed. -/
 meta initialize cleanHeadsRef : IO.Ref (Option (List Name)) ← IO.mkRef none
 
 /-- The constants that `clean` can act on: those of `cleanDecls`, the heads of the left sides of
-its equations, and `Spec.pre` and `Spec.post` (whose specifications it unfolds). -/
+its equations, and `Spec.pre`/`Spec.post`/`OSpec.pre`/`OSpec.post` (whose specifications it
+unfolds). -/
 meta def cleanHeads : MetaM (List Name) := do
   if let some hs ← cleanHeadsRef.get then return hs
-  let mut hs := cleanDecls ++ [``Spec.pre, ``Spec.post]
+  let mut hs := cleanDecls ++ [``Spec.pre, ``Spec.post, ``OSpec.pre, ``OSpec.post]
   for d in [``List.nil_append, ``List.getElem_cons_zero, ``List.getElem_cons_succ,
       ``SepFit.value_returned, ``SepFit.value_normal] do
     let ty ← inferType (← mkConstWithFreshMVarLevels d)
@@ -236,7 +239,8 @@ meta def cleanHeads : MetaM (List Name) := do
   cleanHeadsRef.set (some hs)
   return hs
 
-/-- The heads of the specifications in `e` (in `Spec.pre S …` and `Spec.post S …`). -/
+/-- The heads of the specifications in `e` (in `Spec.pre`/`Spec.post` and
+`OSpec.pre`/`OSpec.post`). -/
 meta def specConsts (e : Lean.Expr) : MetaM (List Name) := do
   let e ← instantiateMVars e
   let rec go (t : Lean.Expr) (acc : List Name) : List Name :=
@@ -244,9 +248,19 @@ meta def specConsts (e : Lean.Expr) : MetaM (List Name) := do
     | .app f a =>
       let acc := go f (go a acc)
       if t.isAppOf ``Spec.pre || t.isAppOf ``Spec.post then
-        match (t.getArg! 1).getAppFn with
-        | .const n _ => if acc.contains n then acc else n :: acc
-        | _ => acc
+        match t.getArg? 1 with
+        | some s =>
+          match s.getAppFn with
+          | .const n _ => if acc.contains n then acc else n :: acc
+          | _ => acc
+        | none => acc
+      else if t.isAppOf ``OSpec.pre || t.isAppOf ``OSpec.post then
+        match t.getArg? 2 with
+        | some s =>
+          match s.getAppFn with
+          | .const n _ => if acc.contains n then acc else n :: acc
+          | _ => acc
+        | none => acc
       else acc
     | .lam _ ty b _ => go ty (go b acc)
     | .forallE _ ty b _ => go ty (go b acc)

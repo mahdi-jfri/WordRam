@@ -119,7 +119,8 @@ open Lean Meta Elab Tactic
 
 /-! ### Goals of the judgment -/
 
-/-- The arguments of a goal `SE w p names l c Hs s Q`. -/
+/-- The arguments of a goal `SE w p names l c Hs s Q` or
+`OSE O w p names l ds c Hs s Q` (with `oracle = some (σ, O, ds)`). -/
 structure SEG where
   w : Lean.Expr
   p : Lean.Expr
@@ -129,18 +130,38 @@ structure SEG where
   Hs : Lean.Expr
   s : Lean.Expr
   Q : Lean.Expr
+  oracle : Option (Lean.Expr × Lean.Expr × Lean.Expr) := none
 
-/-- The arguments of an `SE` term. -/
+/-- Whether this goal is an oracle symbolic-execution goal (`OSE`). -/
+meta def SEG.isOracle (G : SEG) : Bool := G.oracle.isSome
+
+/-- The lemma name `WordRAM.OSE.<n>` or `WordRAM.SE.<n>` matching the goal kind. -/
+meta def SEG.lem (G : SEG) (n : String) : Name :=
+  if G.isOracle then Name.mkStr `WordRAM.OSE n else Name.mkStr `WordRAM.SE n
+
+/-- The `O.isPriv` expression for an `OSE` goal, or `none` for `SE`. -/
+meta def SEG.isPriv? (G : SEG) : Option Lean.Expr :=
+  G.oracle.map fun (σ, O, _) => mkApp2 (mkConst ``Oracle.isPriv) σ O
+
+/-- The arguments of an `SE` or `OSE` term. -/
 meta def SEG.of? (t : Lean.Expr) : Option SEG :=
   if t.isAppOfArity ``SE 8 then
     let a := t.getAppArgs
     some { w := a[0]!, p := a[1]!, names := a[2]!, l := a[3]!, c := a[4]!, Hs := a[5]!,
            s := a[6]!, Q := a[7]! }
+  else if t.isAppOfArity ``OSE 11 then
+    let a := t.getAppArgs
+    some { w := a[2]!, p := a[3]!, names := a[4]!, l := a[5]!, c := a[7]!, Hs := a[8]!,
+           s := a[9]!, Q := a[10]!, oracle := some (a[0]!, a[1]!, a[6]!) }
   else none
 
-/-- The `SE` term. -/
+/-- The `SE` or `OSE` term. -/
 meta def SEG.expr (G : SEG) : Lean.Expr :=
-  mkAppN (mkConst ``SE) #[G.w, G.p, G.names, G.l, G.c, G.Hs, G.s, G.Q]
+  match G.oracle with
+  | some (σ, O, ds) =>
+    mkAppN (mkConst ``OSE) #[σ, O, G.w, G.p, G.names, G.l, ds, G.c, G.Hs, G.s, G.Q]
+  | none =>
+    mkAppN (mkConst ``SE) #[G.w, G.p, G.names, G.l, G.c, G.Hs, G.s, G.Q]
 
 /-- The arguments of the goal, if it is an `SE` goal. -/
 meta def getSEG? (g : MVarId) : MetaM (Option SEG) := do
@@ -284,7 +305,7 @@ meta partial def tidySE (g : MVarId) : TacticM MVarId := g.withContext do
   let g ← if same then pure g else g.replaceTargetDefEq G'.expr
   match ← poolCanon? G'.c with
   | some (c', pf) =>
-    let find ← applyWith g ``SE.pool_eq [(`c', c')]
+    let find ← applyWith g (G'.lem "pool_eq") [(`c', c')]
     premAssign (← find `h) pf
     tidySE (← premGoal (← find `hs) (some { G' with c := c' }.expr))
   | none => return g
@@ -364,26 +385,26 @@ meta partial def normSE (g : MVarId) (minIdx : ℕ := 0) : TacticM (Option MVarI
     let base := [(`pre, ← atomsLit pre), (`post, ← atomsLit post)]
     match ← classify A with
     | .mul a b =>
-      let find ← applyWith g ``SE.norm_mul (base ++ [(`A, a), (`B, b)])
+      let find ← applyWith g (G.lem "norm_mul") (base ++ [(`A, a), (`B, b)])
       return ← normSE (← premGoal (← find `h) (some (← goal (pre ++ a :: b :: post)))) minIdx
     | .one =>
-      let find ← applyWith g ``SE.norm_one base
+      let find ← applyWith g (G.lem "norm_one") base
       return ← normSE (← premGoal (← find `h) (some (← goal (pre ++ post)))) minIdx
     | .pure φ =>
       if let some (a, b) := φ.and? then
-        let find ← applyWith g ``SE.norm_pure_and (base ++ [(`φ, a), (`ψ, b)])
+        let find ← applyWith g (G.lem "norm_pure_and") (base ++ [(`φ, a), (`ψ, b)])
         let pa ← mkAppM ``Assn.pure #[a]
         let pb ← mkAppM ``Assn.pure #[b]
         return ← normSE (← premGoal (← find `h) (some (← goal (pre ++ pa :: pb :: post)))) minIdx
-      let find ← applyWith g ``SE.norm_pure (base ++ [(`φ, φ)])
+      let find ← applyWith g (G.lem "norm_pure") (base ++ [(`φ, φ)])
       let m ← premGoal (← find `h) (some (← mkArrow φ (← goal (pre ++ post))))
       return ← normSE (← introFact m φ minIdx) minIdx
     | .credits z =>
-      let find ← applyWith g ``SE.norm_credits (base ++ [(`z, z)])
+      let find ← applyWith g (G.lem "norm_credits") (base ++ [(`z, z)])
       let c' ← mkAppM ``HAdd.hAdd #[G.c, z]
       return ← normSE (← premGoal (← find `h) (some (← goal (pre ++ post) c'))) minIdx
     | .iSup f =>
-      let find ← applyWith g ``SE.norm_iSup (base ++ [(`R, f)])
+      let find ← applyWith g (G.lem "norm_iSup") (base ++ [(`R, f)])
       let fty ← whnf (← inferType f)
       let (n, α) := match fty with
         | .forallE n α _ _ => (n, α)
@@ -397,13 +418,13 @@ meta partial def normSE (g : MVarId) (minIdx : ℕ := 0) : TacticM (Option MVarI
       return ← normSE m minIdx
     | .prod L =>
       let some ls ← reduceList? L | continue
-      let find ← applyWith g ``SE.norm_prod (base ++ [(`L, L)])
+      let find ← applyWith g (G.lem "norm_prod") (base ++ [(`L, L)])
       return ← normSE (← premGoal (← find `h) (some (← goal (pre ++ ls ++ post)))) minIdx
     | .bot =>
-      let _ ← applyWith g ``SE.norm_bot base
+      let _ ← applyWith g (G.lem "norm_bot") base
       return none
     | .gc =>
-      let find ← applyWith g ``SE.norm_drop (base ++ [(`A, A)])
+      let find ← applyWith g (G.lem "norm_drop") (base ++ [(`A, A)])
       return ← normSE (← premGoal (← find `h) (some (← goal (pre ++ post)))) minIdx
     | _ => continue
   return some g
@@ -414,7 +435,7 @@ meta def ensureLen (g : MVarId) (k : ℕ) : TacticM MVarId := g.withContext do
   let some xs ← reduceList? G.l | throwError "sep: the registers are not a list{indentExpr G.l}"
   if k ≤ xs.length then return g
   let l' ← mkListLit natTy (xs ++ List.replicate (k - xs.length) (mkNatLit 0))
-  let find ← applyWith g ``SE.pad [(`k, mkNatLit (k - xs.length)), (`l', l')]
+  let find ← applyWith g (G.lem "pad") [(`k, mkNatLit (k - xs.length)), (`l', l')]
   premAssign (← find `hl) (← mkEqRefl l')
   premGoal (← find `h) (some { G with l := l' }.expr)
 
@@ -555,7 +576,8 @@ meta def findCell (atoms : List Lean.Expr) (x : Lean.Expr)
 
 /-! ### Values of expressions -/
 
-/-- What an expression is evaluated in: the registers and their word facts, and the atoms. -/
+/-- What an expression is evaluated in: the registers and their word facts, the atoms, and
+optionally `O.isPriv` when evaluating under an oracle (`EvalsToO`). -/
 structure ECtx where
   w : Lean.Expr
   rho : Lean.Expr
@@ -564,6 +586,7 @@ structure ECtx where
   fits : Array (Option Lean.Expr)
   atoms : List Lean.Expr
   cells : Array Cell := #[]
+  isPriv : Option Lean.Expr := none
 
 /-- A value, a proof `EvalsTo w ρ Hs.prod e v`, and maybe a proof `v < 2 ^ w`. -/
 structure Val where
@@ -677,23 +700,33 @@ meta def argRegsEq? (rho : Lean.Expr) (i : ℕ) : MetaM (Option Lean.Expr) := do
       v step pf
   return some pf
 
-/-- The value of an expression, with a proof `EvalsTo w ρ Hs.prod e v`. -/
+/-- The value of an expression, with a proof `EvalsTo w ρ Hs.prod e v` (or
+`EvalsToO isPriv w ρ Hs.prod e v` when `ctx.isPriv = some isPriv`). -/
 meta partial def evalE (ctx : ECtx) (e : Lean.Expr) : StepM Val := do
   let e ← whnfHead isExprHead e
   let H ← assnProd ctx.Hs
-  let ty (v : Lean.Expr) : MetaM Lean.Expr := mkAppM ``EvalsTo #[ctx.w, ctx.rho, H, e, v]
+  let ty (v : Lean.Expr) : MetaM Lean.Expr := match ctx.isPriv with
+    | some ip => mkAppM ``EvalsToO #[ip, ctx.w, ctx.rho, H, e, v]
+    | none => mkAppM ``EvalsTo #[ctx.w, ctx.rho, H, e, v]
   match e.getAppFnArgs with
   | (``WordRAM.Expr.const, #[k]) =>
     let fit ← if k.nat? == some 0 then pure (mkApp (mkConst ``SepFit.pow_pos) ctx.w)
       else if k.nat? == some 1 then hwProof ctx.w
       else side (← wordLt ctx.w k)
-    let pf ← mkAppOptM ``EvalsTo.const #[ctx.w, ctx.rho, H, k, fit]
+    let pf ← match ctx.isPriv with
+      | some ip => mkAppOptM ``EvalsToO.const #[ip, ctx.w, ctx.rho, H, k, fit]
+      | none => mkAppOptM ``EvalsTo.const #[ctx.w, ctx.rho, H, k, fit]
     return { v := k, pf, fit }
   | (``WordRAM.Expr.reg, #[r]) =>
     let (v, fit) ← regVal ctx r
     if let some h ← argRegsEq? ctx.rho (← natOf r) then
-      return { v, pf := mkAppN (mkConst ``EvalsTo.reg_eq) #[ctx.w, ctx.rho, H, r, v, h], fit }
-    let pf ← mkAppOptM ``EvalsTo.reg #[ctx.w, ctx.rho, H, r]
+      let pf := match ctx.isPriv with
+        | some ip => mkAppN (mkConst ``EvalsToO.reg_eq) #[ip, ctx.w, ctx.rho, H, r, v, h]
+        | none => mkAppN (mkConst ``EvalsTo.reg_eq) #[ctx.w, ctx.rho, H, r, v, h]
+      return { v, pf, fit }
+    let pf ← match ctx.isPriv with
+      | some ip => mkAppOptM ``EvalsToO.reg #[ip, ctx.w, ctx.rho, H, r]
+      | none => mkAppOptM ``EvalsTo.reg #[ctx.w, ctx.rho, H, r]
     return { v, pf := ← mkExpectedTypeHint pf (← ty v), fit }
   | (``WordRAM.Expr.load, #[a]) =>
     let va ← evalE ctx a
@@ -701,29 +734,41 @@ meta partial def evalE (ctx : ECtx) (e : Lean.Expr) : StepM Val := do
       throwError "sep: no owned atom has the cell at the address{indentExpr va.v}"
     let pre ← atomsLit (ctx.atoms.take cell.idx)
     let post ← atomsLit (ctx.atoms.drop (cell.idx + 1))
-    let pf ← mkAppOptM ``EvalsTo.load_cell #[ctx.w, ctx.rho, pre, post, cell.A, a, cell.x, cell.v,
-      cell.upd, cell.pf, va.pf]
+    let pf ← match ctx.isPriv with
+      | some ip => mkAppOptM ``EvalsToO.load_cell #[ip, ctx.w, ctx.rho, pre, post, cell.A, a,
+          cell.x, cell.v, cell.upd, cell.pf, va.pf]
+      | none => mkAppOptM ``EvalsTo.load_cell #[ctx.w, ctx.rho, pre, post, cell.A, a, cell.x,
+          cell.v, cell.upd, cell.pf, va.pf]
     return { v := cell.v, pf := ← mkExpectedTypeHint pf (← ty cell.v), fit := cell.fitV }
   | (``WordRAM.Expr.bin, #[op, a, b]) =>
     let va ← evalE ctx a
     let vb ← evalE ctx b
     let v ← binVal op va.v vb.v
     let fit ← binFit ctx op va vb v
-    let pf ← mkAppOptM ``EvalsTo.bin #[ctx.w, ctx.rho, H, op, a, b, va.v, vb.v, va.pf, vb.pf, fit]
+    let pf ← match ctx.isPriv with
+      | some ip => mkAppOptM ``EvalsToO.bin #[ip, ctx.w, ctx.rho, H, op, a, b, va.v, vb.v, va.pf,
+          vb.pf, fit]
+      | none => mkAppOptM ``EvalsTo.bin #[ctx.w, ctx.rho, H, op, a, b, va.v, vb.v, va.pf, vb.pf,
+          fit]
     return { v, pf := ← mkExpectedTypeHint pf (← ty v), fit }
   | _ => throwError "sep: not an expression of the machine{indentExpr e}"
 
-/-- The values of a list of arguments, with a proof `EvalsArgs w ρ Hs.prod args vs`. -/
+/-- The values of a list of arguments, with a proof `EvalsArgs` or `EvalsArgsO`. -/
 meta def evalArgsE (ctx : ECtx) (args : List Lean.Expr) : StepM (Lean.Expr × Lean.Expr) := do
   let H ← assnProd ctx.Hs
   let vals ← args.mapM (evalE ctx)
-  let mut pf ← mkAppOptM ``EvalsArgs.nil #[ctx.w, ctx.rho, H]
+  let mut pf ← match ctx.isPriv with
+    | some ip => mkAppOptM ``EvalsArgsO.nil #[ip, ctx.w, ctx.rho, H]
+    | none => mkAppOptM ``EvalsArgs.nil #[ctx.w, ctx.rho, H]
   let exprTy := mkConst ``WordRAM.Expr
   for i in (List.range args.length).reverse do
     let es ← mkListLit exprTy (args.drop (i + 1))
     let vs ← mkListLit natTy ((vals.drop (i + 1)).map (·.v))
-    pf ← mkAppOptM ``EvalsArgs.cons #[ctx.w, ctx.rho, H, args[i]!, es, vals[i]!.v, vs,
-      vals[i]!.pf, pf]
+    pf ← match ctx.isPriv with
+      | some ip => mkAppOptM ``EvalsArgsO.cons #[ip, ctx.w, ctx.rho, H, args[i]!, es, vals[i]!.v,
+          vs, vals[i]!.pf, pf]
+      | none => mkAppOptM ``EvalsArgs.cons #[ctx.w, ctx.rho, H, args[i]!, es, vals[i]!.v, vs,
+          vals[i]!.pf, pf]
   return (← mkListLit natTy (vals.map (·.v)), pf)
 
 /-! ### Preparing a step -/
@@ -831,13 +876,13 @@ meta def prepare (g : MVarId) (es : List Lean.Expr) (store : Option Lean.Expr :=
     throwError "sep: the atoms are not a list literal{indentExpr G.Hs}"
   let rho ← mkAppM ``argRegs #[G.l]
   let regsA := regs.toArray
-  let ctx0 : ECtx := ⟨G.w, rho, G.Hs, regsA, regsA.map (fun _ => none), atoms, #[]⟩
+  let ctx0 : ECtx := ⟨G.w, rho, G.Hs, regsA, regsA.map (fun _ => none), atoms, #[], G.isPriv?⟩
   let ((), cells) ← (do
       for e in es do discard <| dryEval ctx0 e
       if let some a := store then discard <| getCell ctx0 (← dryEval ctx0 a)
       : StateRefT (Array Cell) TacticM Unit).run #[]
   let (g, hl, hW) ← g.withContext do
-    let find ← applyWith g ``SE.words []
+    let find ← applyWith g (G.lem "words") []
     let (hl, g1) ← (← premGoal (← find `h)).intro `hregs
     let (hW, g2) ← g1.intro (← mkFreshUserName `hW)
     pure (g2, hl, hW)

@@ -90,6 +90,7 @@ only the axioms `propext`, `Classical.choice` and `Quot.sound`.
 | modules and linking | `Module.lean`, `ModuleExample.lean` | `Module`, `link`, `linkIndex`, `Module.Placed`, `link_placed`, `link_hasAt` |
 | standard library | `Std/` | see [the table](#the-standard-library) |
 | wide words | `Wide/` | `wide_wordSize`, `slowdown_le` |
+| linear space | `Space.lean`, `Derec/` | `linearWordSize`, `Program.IsNonRecursive`, `RunsToD`, `derec_runsToD`, `guarded`, `Program.IsGuarded`, `derec_linear` |
 | examples and tests | `Sep/GuideExamples.lean`, `Sep/Examples.lean`, `Sep/LayoutsExamples.lean`, `Sep/BridgeExamples.lean`, `Sep/CostSpecExamples.lean`, `Sep/ProbExamples.lean`, `Sep/ExecTests*.lean`, `Std/ExecTests4.lean` | |
 
 All paths are under `WordRAM/`.
@@ -378,6 +379,63 @@ program serves inputs of every length.
 `h` about `w / 2`, this is `O(w)` for `w' ≤ w` and `O(w' ^ 2 / w)` for `w' ≥ w`. The factor `h`
 comes from the long division, which is bit by bit. `WordRAM/Wide/Example.lean` runs the theorem
 on a guest program of two lines.
+
+## Linear space
+
+The model counts time, not space. A statement bounds space with the two definitions of
+`WordRAM/Space.lean`, without a change to the model:
+
+* **`linearWordSize c input`** is `⌊log₂ N⌋ + 1 + c` bits, for `N = len + max + 2`. Addresses are
+  words, so a run at this word size reaches at most `2 ^ (c + 1) * N` cells
+  (`two_pow_linearWordSize_le`). Values above that need long numbers (`WordRAM/Std/Limbs*`).
+* **`Program.IsNonRecursive`**: procedure `i` calls only procedures `j > i`, so the call stack,
+  which is outside memory, holds at most one frame per procedure.
+
+Proofs may still use recursion. The compiler of `WordRAM/Derec/Main.lean` runs any program `Q`
+by a program without recursion that keeps `Q`'s frames in memory, at one more bit of word size:
+**`derec_runsToD`** and **`derec_probD`** take a run of `Q` with at most `D` frames at once
+(`RunsToD`, `WordRAM/Derec/Depth.lean`) and need `F * D ≤ 2 ^ w` for a constant `F` of `Q`. The
+depth is then a fact to prove about the run. For recursion of logarithmic depth it comes for free:
+a procedure is **guarded** (`guarded i rest`, `WordRAM/Derec/Guard.lean`) when register `i` is a
+counter: the body never ends if it is zero, `rest` never writes it, and every recursive call passes
+it shifted right by one bit. A program whose calls go to procedures of smaller rank, except
+recursive calls of guarded procedures, has `Program.IsGuarded`, its depth is at most
+`procs * (w + 1)` (`Program.IsGuarded.runsToD`), and **`derec_linear`** turns it into a program
+without recursion, at `linearWordSize (c + 1)`, with the same output and probability and a
+constant factor more steps. So: write the guest with guarded recursion at `linearWordSize c`, give
+each guarded procedure the precondition `2 ^ (levels left) ≤ counter`, and apply `derec_linear` at
+the end.
+
+Memory is never freed in the heap discipline, so the memory of a run grows like its time. In
+linear space, a procedure called many times must give its scratch cells back zeroed (as the
+long-number procedures do), or the caller zeroes them and takes back the heap pointer.
+
+## Oracle procedures
+
+Some randomized algorithms use an external data structure (such as a randomized dictionary) whose
+high-probability `O(1)` time guarantee is conditioned on separately. The oracle layer lets proofs
+treat selected procedure indices as pure abstract oracles answered in `argsSize args + 1` steps,
+without changing `WordRAM/Model.lean`. See `docs/oracle.md` for the design rationale and
+`WordRAM/Sep/OracleExamples.lean` for worked examples.
+
+* **Semantics** (`WordRAM/Oracle.lean`, `WordRAM/OracleExec.lean`, `WordRAM/OracleProb.lean`):
+  `Oracle σ` provides `isPriv : ℕ → Bool` (default `fun _ => false`) and
+  `call : ℕ → Option (σ → List ℕ → Option (ℕ × σ))`. `execO`, `RunsO`, and `RunsToO` execute
+  oracle calls in one step and guard normal memory accesses against `isPriv`. At `Oracle.none`,
+  `execO` and `RunsO` coincide with `exec` and `Runs` (`execO_none`, `runsO_none_iff`).
+* **Logic and specs** (`WordRAM/Sep/OracleTri.lean`, `WordRAM/Sep/OracleSpec.lean`):
+  `OTri O w p P s Q` and `OMeets O w p f S` (with `OSpec σ α`) mirror `Tri` and `Meets`.
+  `OMeets.of_oracle` and `OMeets.of_oracle_pure` turn an oracle contract into an `OMeets`
+  judgment at cost `argsSize args + 1`. `OMeets.transfer` and `Meets.toOracle` lift existing
+  non-oracle procedure proofs into any oracle whose call indices are unreachable (`Program.NoOracle`).
+* **Symbolic executor** (`WordRAM/Sep/OracleExec.lean`, `WordRAM/Sep/OracleExecLoop.lean`):
+  `OSE` and `OSInv σ` mirror `SE` and `SInv`. The tactics `sep_enter`, `sep_step`, `sep_run`,
+  `sep_for`, `sep_while`, `sep_apply`, `sep_norm`, and `sep_words` handle `OMeets` and `OSE`
+  goals directly alongside `Meets` and `SE`.
+* **Probability** (`WordRAM/Sep/OracleProb.lean`, `WordRAM/Sep/OracleProbLoop.lean`,
+  `WordRAM/Sep/OracleProbSpec.lean`): `OTriP` and `OMeetsP` mirror `TriP` and `MeetsP`, with
+  uniform `OTriP.call`, transfer (`MeetsP.toOracle`), and entry bridges
+  (`runsToO_of_omeetsP_entry`, `runsToO_of_omeetsP_entryFull`).
 
 ## Old and new proofs together
 

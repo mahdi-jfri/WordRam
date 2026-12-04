@@ -54,6 +54,19 @@ meta def findMeets (f : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr × Le
     if ← isDefEq a[3]! f then return some (d.toExpr, a[0]!, a[4]!)
   return none
 
+/-- The hypothesis `OMeets O w p f' S` for the oracle `O` and procedure `f`. -/
+meta def findOMeets (O f : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr × Lean.Expr)) := do
+  for d in (← getLCtx).decls.toList.reverse do
+    let some d := d | continue
+    if d.isImplementationDetail then continue
+    let t ← instantiateMVars d.type
+    unless t.isAppOfArity ``OMeets 7 do continue
+    let a := t.getAppArgs
+    let s ← saveState
+    if (← isDefEq a[5]! f) && (← isDefEq a[2]! O) then return some (d.toExpr, a[1]!, a[6]!)
+    s.restore
+  return none
+
 /-- A value for a named value of a specification: a metavariable, or a tuple of them. -/
 meta partial def mkVal (α : Lean.Expr) : MetaM Lean.Expr := do
   let α' ← whnfR α
@@ -154,8 +167,14 @@ meta def userVal (stx : Syntax) (α : Lean.Expr) : TacticM Lean.Expr := do
 specification is `xStx` if it is given (with `_` for the parts to find). -/
 meta def stepCall (g : MVarId) (r f args : Lean.Expr) (t? : Option Lean.Expr)
     (xStx : Option Syntax := none) : StepM StepOut := g.withContext do
-  let some (hf, α, _) ← findMeets f |
-    return .stuck m!"sep_step: no hypothesis `Meets _ _ {f} _` for the called procedure"
+  let some G0 ← getSEG? g | return .stuck m!"sep_step: not an `SE` goal"
+  let some (hf, α, _) ← (match G0.oracle with
+      | some (_, O, _) => findOMeets O f
+      | none => findMeets f) |
+    return .stuck (if G0.isOracle then
+        m!"sep_step: no hypothesis `OMeets _ _ _ {f} _` for the called procedure"
+      else
+        m!"sep_step: no hypothesis `Meets _ _ {f} _` for the called procedure")
   let rN ← natOf r
   let g ← ensureLen g (rN + 1)
   let some argsL ← reduceList? args | return .stuck m!"sep_step: the arguments are not a list"
@@ -172,7 +191,7 @@ meta def stepCall (g : MVarId) (r f args : Lean.Expr) (t? : Option Lean.Expr)
   let Hs₁ ← mkFreshExprMVar (← mkAppM ``List #[assnTy])
   let hr ← mkDecideProof (← mkAppM ``LT.lt #[r, ← mkAppM ``List.length #[G.l]])
   let fixed := [(`hf, hf), (`x, x), (`vs, vs), (`c₁, c₁), (`Hs₁, Hs₁), (`n, n)]
-  let lem := if t?.isSome then ``SE.call_seq else ``SE.call
+  let lem := G.lem (if t?.isSome then "call_seq" else "call")
   let find ← applyWith P.g lem fixed
   premAssign (← find `hargs) hargs
   premAssign (← find `hr) hr
@@ -192,12 +211,32 @@ meta def stepCall (g : MVarId) (r f args : Lean.Expr) (t? : Option Lean.Expr)
     -- the post may substitute only the locals that it makes, from the result on
     let minIdx := (← m.getDecl).lctx.decls.size
     let (rv, m) ← introReg G rN m
+    let rName ← m.withContext do rv.getUserName
+    let (dsName?, m) ← if G.isOracle then
+        let (dsv, m) ← m.intro ((← m.getDecl).lctx.getUnusedName `ds)
+        let nm ← m.withContext do dsv.getUserName
+        pure (some nm, m)
+      else pure (none, m)
     match ← normSE m minIdx with
-    | some g => return .goals [← nameValue (← substLocal g rv) rN]
+    | some g =>
+      let g ← match dsName? with
+        | some nm => g.withContext do
+          match (← getLCtx).findFromUserName? nm with
+          | some d => substLocal g d.fvarId
+          | none => pure g
+        | none => pure g
+      let g ← g.withContext do
+        match (← getLCtx).findFromUserName? rName with
+        | some d => substLocal g d.fvarId
+        | none => pure g
+      return .goals [← nameValue g rN]
     | none => return .goals []
   else
     let m ← premGoal (← find `hQ)
     let (_, m) ← introReg G rN m
+    let m ← if G.isOracle then
+        pure (← m.intro ((← m.getDecl).lctx.getUnusedName `ds)).2
+      else pure m
     finalEnt m
     return .goals []
 
@@ -225,7 +264,8 @@ meta partial def stepSE (g : MVarId) (xStx : Option Syntax := none) : StepM Step
   | (``Stmt.nop, _) =>
     let n ← intLit extra
     let (c', hc) ← poolSub G.c extra
-    let find ← applyWith g (if seqd then ``SE.nop_seq else ``SE.nop) ([(`n, n), (`c', c')] ++ tFix)
+    let find ← applyWith g (G.lem (if seqd then "nop_seq" else "nop"))
+      ([(`n, n), (`c', c')] ++ tFix)
     premAssign (← find `hn) (← mkEqRefl n)
     premAssign (← find `hc) hc
     if seqd then
@@ -247,7 +287,7 @@ meta partial def stepSE (g : MVarId) (xStx : Option Syntax := none) : StepM Step
     let some regs ← reduceList? G.l | return .stuck m!"sep_step: no register list"
     let l' ← mkListLit natTy (regs.set rN ve.v)
     let hr ← mkDecideProof (← mkAppM ``LT.lt #[r, ← mkAppM ``List.length #[G.l]])
-    let find ← applyWith P.g (if seqd then ``SE.assign_seq else ``SE.assign)
+    let find ← applyWith P.g (G.lem (if seqd then "assign_seq" else "assign"))
       ([(`r, r), (`e, e), (`v, ve.v), (`l', l'), (`n, n), (`c', c')] ++ tFix)
     premAssign (← find `he) ve.pf
     premAssign (← find `hr) hr
@@ -275,7 +315,7 @@ meta partial def stepSE (g : MVarId) (xStx : Option Syntax := none) : StepM Step
     let pre := atoms.take cell.idx
     let post := atoms.drop (cell.idx + 1)
     let newA ← clean (cell.upd.beta #[ve.v]).headBeta
-    let find ← applyWith P.g (if seqd then ``SE.store_seq else ``SE.store)
+    let find ← applyWith P.g (G.lem (if seqd then "store_seq" else "store"))
       ([(`a, a), (`e, e), (`pre, ← atomsLit pre), (`post, ← atomsLit post), (`A, cell.A),
         (`x, cell.x), (`v₀, cell.v), (`v, ve.v), (`upd, cell.upd), (`n, n), (`c', c')] ++ tFix)
     premAssign (← find `hA) cell.pf
@@ -297,7 +337,7 @@ meta partial def stepSE (g : MVarId) (xStx : Option Syntax := none) : StepM Step
     let n ← intLit extra
     let (c', hc) ← poolSub G.c extra
     let hr ← mkDecideProof (← mkAppM ``LT.lt #[r, ← mkAppM ``List.length #[G.l]])
-    let find ← applyWith g (if seqd then ``SE.rand_seq else ``SE.rand)
+    let find ← applyWith g (G.lem (if seqd then "rand_seq" else "rand"))
       ([(`r, r), (`n, n), (`c', c')] ++ tFix)
     premAssign (← find `hr) hr
     premAssign (← find `hn) (← mkEqRefl n)
@@ -319,7 +359,7 @@ meta partial def stepSE (g : MVarId) (xStx : Option Syntax := none) : StepM Step
     let k := (← exprSize e) + extra
     let n ← intLit k
     let (c', hc) ← poolSub G.c k
-    let find ← applyWith P.g (if seqd then ``SE.ret_seq else ``SE.ret)
+    let find ← applyWith P.g (G.lem (if seqd then "ret_seq" else "ret"))
       ([(`e, e), (`v, ve.v), (`n, n), (`c', c')] ++ tFix)
     premAssign (← find `he) ve.pf
     premAssign (← find `hn) (← mkEqRefl n)
@@ -333,7 +373,7 @@ meta partial def stepSE (g : MVarId) (xStx : Option Syntax := none) : StepM Step
     let k := (← exprSize e) + 1
     let n ← intLit k
     let (c', hc) ← poolSub G.c k
-    let find ← applyWith P.g (if seqd then ``SE.cond_seq else ``SE.cond)
+    let find ← applyWith P.g (G.lem (if seqd then "cond_seq" else "cond"))
       ([(`e, e), (`s₁, s₁), (`s₂, s₂), (`v, ve.v), (`n, n), (`c', c')] ++ tFix)
     premAssign (← find `he) ve.pf
     premAssign (← find `hn) (← mkEqRefl n)
@@ -349,7 +389,7 @@ meta partial def stepSE (g : MVarId) (xStx : Option Syntax := none) : StepM Step
   | (``Stmt.call, #[r, f, args]) => stepCall g r f args t? xStx
   | (``Stmt.seq, #[_, _]) =>
     let (c', hc) ← poolSub G.c 1
-    let find ← applyWith g ``SE.seq_assoc [(`c', c')]
+    let find ← applyWith g (G.lem "seq_assoc") [(`c', c')]
     premAssign (← find `hc) hc
     let m ← premGoal (← find `h)
     return .goals [← tidySE m]
