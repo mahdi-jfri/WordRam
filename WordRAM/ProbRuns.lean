@@ -448,7 +448,7 @@ theorem Runs.shift {w : ℕ} {p : Program} {ω : ℕ → Bool} {q : ℕ} {s : St
 /-- A single run depends only on the random bits in `[st.pos, st'.pos)`. -/
 theorem dependsOn_runs (w : ℕ) (p : Program) (s : Stmt) (st : State)
     (o : Outcome) (st' : State) (c : ℕ) :
-    DependsOn {ω | Runs w p ω s st o st' c} (Set.Ico st.pos st'.pos) := by
+    DependsOn (· ∈ {ω | Runs w p ω s st o st' c}) (Set.Ico st.pos st'.pos) := by
   intro ω₁ ω₂ heq
   apply propext
   constructor
@@ -460,7 +460,7 @@ theorem dependsOn_runs (w : ℕ) (p : Program) (s : Stmt) (st : State)
 /-- Any existentially quantified property of runs from `st` depends only on bits `≥ st.pos`. -/
 theorem dependsOn_exists_runs (w : ℕ) (p : Program) (s : Stmt) (st : State)
     (P : Outcome → State → ℕ → Prop) :
-    DependsOn {ω | ∃ o st' c, Runs w p ω s st o st' c ∧ P o st' c} {i | st.pos ≤ i} := by
+    DependsOn (· ∈ {ω | ∃ o st' c, Runs w p ω s st o st' c ∧ P o st' c}) {i | st.pos ≤ i} := by
   intro ω₁ ω₂ heq
   apply propext
   constructor
@@ -472,7 +472,7 @@ theorem dependsOn_exists_runs (w : ℕ) (p : Program) (s : Stmt) (st : State)
 /-- `EndsAsContract w p f C args mem pos` depends only on bits `≥ pos`. -/
 theorem dependsOn_endsAsContract (w : ℕ) (p : Program) (f : ℕ) (C : Contract)
     (args : List ℕ) (mem : ℕ → ℕ) (pos : ℕ) :
-    DependsOn {ω | EndsAsContract w p f C args mem pos ω} {i | pos ≤ i} := by
+    DependsOn (· ∈ {ω | EndsAsContract w p f C args mem pos ω}) {i | pos ≤ i} := by
   intro ω₁ ω₂ heq
   apply propext
   constructor

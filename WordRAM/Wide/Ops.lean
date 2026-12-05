@@ -157,9 +157,7 @@ theorem opSub_meets {w L h : ℕ} {p : Program} {f sub fl : ℕ}
       by_contra hn; rw [ite_eq_right hn] at hc'; exact hcond hc'
     rw [length_subLimbs, length_limbsOf, ← limbsOf_zero L h]
     simp [BinOp.eval, Nat.sub_eq_zero_of_le hxy.le]
-  all_goals first
-    | wide_side
-    | exact (subLimbs_eq hxL hyL (by assumption) (by assumption) (by assumption)).1 (by wr_omega)
+  exact (subLimbs_eq hxL hyL (by assumption) (by assumption) (by assumption)).1 (by wr_omega)
 
 wram_def opLt (sub lw fl : ℕ) (pa, pb, pc, ps, k, b) {
   c := sub(pa, pb, ps, k, b)
@@ -204,9 +202,7 @@ theorem opEq_meets {w L h : ℕ} {p : Program} {f eq lw fl : ℕ}
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   sep_run
-  all_goals first
-    | wide_side
-    | (rw [length_limbsOf, hv, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl)
+  rw [length_limbsOf, hv, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl
 
 wram_def opAnd (and fl : ℕ) (pa, pb, pc, ps, k, b) {
   x := and(pa, pb, pc, k)
@@ -224,9 +220,7 @@ theorem opAnd_meets {w L h : ℕ} {p : Program} {f and fl : ℕ}
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   sep_run
-  all_goals first
-    | wide_side
-    | (rw [length_limbsOf, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl)
+  rw [length_limbsOf, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl
 
 wram_def opOr (or fl : ℕ) (pa, pb, pc, ps, k, b) {
   x := or(pa, pb, pc, k)
@@ -244,9 +238,7 @@ theorem opOr_meets {w L h : ℕ} {p : Program} {f or fl : ℕ}
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   sep_run
-  all_goals first
-    | wide_side
-    | (rw [length_limbsOf, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl)
+  rw [length_limbsOf, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl
 
 wram_def opXor (xor fl : ℕ) (pa, pb, pc, ps, k, b) {
   x := xor(pa, pb, pc, k)
@@ -264,9 +256,7 @@ theorem opXor_meets {w L h : ℕ} {p : Program} {f xor fl : ℕ}
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   sep_run
-  all_goals first
-    | wide_side
-    | (rw [length_limbsOf, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl)
+  rw [length_limbsOf, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl
 
 wram_def opTest (isz : ℕ) (pa, k, b) {
   r := isz(pa, k)
@@ -330,12 +320,10 @@ theorem opMul_meets {w L h : ℕ} {p : Program} {f fl mul tr : ℕ}
   sep_step
   sep_apply list_rep_split (a := ps) (L := L) hml
   sep_run
-  all_goals first
-    | wide_side
-    | (have hmv : Nat.ofDigits (2 ^ h) (mulLimbsAll h (limbsOf L h x) (limbsOf L h y)) =
-          Nat.ofDigits (2 ^ h) (limbsOf L h x) * Nat.ofDigits (2 ^ h) (limbsOf L h y) := by
-          assumption
-       rw [length_limbsOf, hmv, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl)
+  have hmv : Nat.ofDigits (2 ^ h) (mulLimbsAll h (limbsOf L h x) (limbsOf L h y)) =
+      Nat.ofDigits (2 ^ h) (limbsOf L h x) * Nat.ofDigits (2 ^ h) (limbsOf L h y) := by
+    assumption
+  rw [length_limbsOf, hmv, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl
 
 wram_def opDiv (fl dm : ℕ) (pa, pb, pc, ps, k, b) {
   x := fl(pc, k, 0)
@@ -358,9 +346,7 @@ theorem opDiv_meets {w L h : ℕ} {T : ℕ → ℕ → ℕ} {p : Program} {f fl 
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   sep_run
-  all_goals first
-    | wide_side
-    | (rw [length_limbsOf, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl)
+  rw [length_limbsOf, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl
 
 wram_def opMod (fl dm : ℕ) (pa, pb, pc, ps, k, b) {
   x := fl(pc, k, 0)
@@ -383,9 +369,7 @@ theorem opMod_meets {w L h : ℕ} {T : ℕ → ℕ → ℕ} {p : Program} {f fl 
   have hx := limbs_limbsOf L h x
   have hy := limbs_limbsOf L h y
   sep_run
-  all_goals first
-    | wide_side
-    | (rw [length_limbsOf, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl)
+  rw [length_limbsOf, ofDigits_limbsOf hxL, ofDigits_limbsOf hyL]; rfl
 
 /-! ### Shifts -/
 
@@ -442,7 +426,6 @@ theorem opShl_meets {w L h : ℕ} {p : Program} {f lw sub getL shl fl : ℕ}
   sep_run
   all_goals first
     | wide_side
-    | exact h2hw
     | (rw [length_limbsOf, ofDigits_limbsOf hxL]; rfl)
     | (have hy' : L * h ≤ y := by wr_omega
        have hx0 : x = 0 := by
@@ -495,7 +478,6 @@ theorem opShr_meets {w L h : ℕ} {p : Program} {f lw sub getL shr fl : ℕ}
   sep_run
   all_goals first
     | wide_side
-    | exact h2hw
     | (rw [length_limbsOf, ofDigits_limbsOf hxL]; rfl)
     | (have hy' : L * h ≤ y := by wr_omega
        have e2 : 2 ^ (h * L) ≤ 2 ^ y :=

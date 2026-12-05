@@ -425,7 +425,7 @@ theorem msortRec_meets {w : ℕ} {p : Program} {f mg cp Km Kc : ℕ}
       have := msortRecCost_step Km Kc hcond hm
       wr_omega
     -- the pointer of the second half fits in a word
-    all_goals simp only [sep_len] at * <;> wr_omega
+    simp only [sep_len] at *; wr_omega
 
 theorem msortRec_meetsO {w : ℕ} {p : Program} {f mg cp : ℕ}
     (hp : p.procs[f]? = some (msortRec mg cp f))

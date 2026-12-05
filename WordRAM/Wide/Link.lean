@@ -421,7 +421,7 @@ theorem hostMods_callsIn (s : String → ℕ) :
   all_goals first
     | exact noCall_callsIn rfl
     | (simp only [Stmt.CallsIn]
-       all_goals first | trivial | exact mem_hostSet (by simp [hostNames]))
+       exact mem_hostSet (by simp [hostNames]))
 
 /-- Every host procedure other than the entry keeps the position. -/
 theorem keepsPos (w : ℕ) (Q : Program) {n : String} (hn : n ∈ hostNames) :

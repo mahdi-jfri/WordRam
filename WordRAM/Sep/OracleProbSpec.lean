@@ -277,10 +277,10 @@ theorem OTriP.runs {σ : Type} {O : Oracle σ} {w : ℕ} {p : Program} {P : Regs
     coins {ω | ¬ ∃ o st' ds' k h', RunsO O w p ω s st ds o st' ds' k ∧
       (∃ c', (Q o st'.regs ds' * Assn.gc) h' c') ∧ h'.In st'.mem ∧ h'.AddrOkO O.isPriv w ∧
       (∀ a, h a = none → h' a = none) ∧ (∀ a, h a = none → st'.mem a = st.mem a) ∧
-      WordsOk w st' ∧ (k : ℤ) ≤ c} ≤ δ :=
-  le_trans (measure_mono fun ω hω (he : OEndsOk O w p ω s Q st ds (h.rest st.mem) c) =>
-      hω (he.runs hQ hw))
+      WordsOk w st' ∧ (k : ℤ) ≤ c} ≤ δ := by
+  refine le_trans (measure_mono ?_)
     (ht st ds h (h.rest st.mem) c hP (Heap.disjoint_rest h st.mem) (Heap.in_union_rest hin) hok hw)
+  exact fun ω hω (he : OEndsOk O w p ω s Q st ds (h.rest st.mem) c) => hω (he.runs hQ hw)
 
 /-- **The probabilistic entry theorem under an oracle.** If procedure `0` meets
 `entryOSpec O w T Good` except with probability `δ`, then on every valid input outside `O.isPriv`,

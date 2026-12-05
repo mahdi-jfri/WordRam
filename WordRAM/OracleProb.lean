@@ -328,7 +328,7 @@ theorem RunsO.congr_bits_ge {σ : Type} {O : Oracle σ} {w : ℕ} {p : Program} 
 /-- A single oracle run depends only on `[st.pos, st'.pos)`. -/
 theorem dependsOn_runsO {σ : Type} (O : Oracle σ) (w : ℕ) (p : Program) (s : Stmt)
     (st : State) (ds : σ) (o : Outcome) (st' : State) (ds' : σ) (c : ℕ) :
-    DependsOn {ω | RunsO O w p ω s st ds o st' ds' c} (Set.Ico st.pos st'.pos) := by
+    DependsOn (· ∈ {ω | RunsO O w p ω s st ds o st' ds' c}) (Set.Ico st.pos st'.pos) := by
   intro ω₁ ω₂ heq
   apply propext
   constructor
@@ -339,7 +339,7 @@ theorem dependsOn_runsO {σ : Type} (O : Oracle σ) (w : ℕ) (p : Program) (s :
 `≥ st.pos`. -/
 theorem dependsOn_exists_runsO {σ : Type} (O : Oracle σ) (w : ℕ) (p : Program) (s : Stmt)
     (st : State) (ds : σ) (P : Outcome → State → σ → ℕ → Prop) :
-    DependsOn {ω | ∃ o st' ds' c, RunsO O w p ω s st ds o st' ds' c ∧ P o st' ds' c}
+    DependsOn (· ∈ {ω | ∃ o st' ds' c, RunsO O w p ω s st ds o st' ds' c ∧ P o st' ds' c})
       {i | st.pos ≤ i} := by
   intro ω₁ ω₂ heq
   apply propext

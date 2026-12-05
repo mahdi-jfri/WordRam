@@ -13,7 +13,7 @@ public meta import Lean
 # A copy of `omega` that shares the parts of its proofs
 
 This is the `omega` of Lean core (`Lean/Elab/Tactic/Omega/OmegaM.lean`, `Core.lean` and
-`Frontend.lean`, version 4.35.0), in the namespace `WordRAM.FastOmega`, without its tactic
+`Frontend.lean`, version 4.36.0), in the namespace `WordRAM.FastOmega`, without its tactic
 front end. It differs in how it builds a proof:
 
 * the list of atoms is built once per run of `omega` and shared;
@@ -1298,7 +1298,7 @@ where
         let q ← prf
         intTrans rw q
       pure (lc, prf', facts)
-    | none => panic! "Invalid rewrite rule in 'asLinearCombo'"
+    | none => panic! "Invalid rewrite rule in `asLinearCombo`"
   handleNatCast (e i n : Expr) : OmegaM (LinearCombo × OmegaM Expr × List Expr) := do
     match n with
     | .fvar h =>

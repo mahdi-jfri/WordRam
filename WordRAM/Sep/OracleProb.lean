@@ -135,7 +135,7 @@ end OEndsOk
 /-- The failure event of a start depends only on the bits from its position on. -/
 theorem dependsOn_not_oEndsOk {σ : Type} (O : Oracle σ) (w : ℕ) (p : Program) (s : Stmt)
     (Q : Outcome → Regs → σ → Assn) (st : State) (ds : σ) (hf : Heap) (c : ℤ) :
-    DependsOn {ω | ¬ OEndsOk O w p ω s Q st ds hf c} {i | st.pos ≤ i} := by
+    DependsOn (· ∈ {ω | ¬ OEndsOk O w p ω s Q st ds hf c}) {i | st.pos ≤ i} := by
   intro ω₁ ω₂ heq
   apply propext
   constructor
@@ -240,8 +240,8 @@ theorem of_imp {s' : Stmt} {P P' : Regs → σ → Assn} {Q Q' : Outcome → Reg
   intro st ds h hf c hP hd hin hok hw
   obtain ⟨st₁, ds₁, h₁, hf₁, c₁, hP₁, hd₁, hin₁, hok₁, hw₁, himp⟩ :=
     himp st ds h hf c hP hd hin hok hw
-  exact le_trans (measure_mono fun ω hω h' => hω (himp ω h'))
-    (ht st₁ ds₁ h₁ hf₁ c₁ hP₁ hd₁ hin₁ hok₁ hw₁)
+  refine le_trans (measure_mono ?_) (ht st₁ ds₁ h₁ hf₁ c₁ hP₁ hd₁ hin₁ hok₁ hw₁)
+  exact fun ω hω h' => hω (himp ω h')
 
 /-- **From `OTri`.** An oracle triple that holds for every sequence fails with probability `0`. -/
 theorem of_otri {P : Regs → σ → Assn} {Q : Outcome → Regs → σ → Assn} (ht : OTri O w p P s Q) :

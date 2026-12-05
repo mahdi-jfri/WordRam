@@ -696,7 +696,7 @@ meta def argRegsEq? (rho : Lean.Expr) (i : ℕ) : MetaM (Option Lean.Expr) := do
     let j := k - 1 - j'
     let tj := tails[j]!
     let step := mkApp3 (mkConst ``argRegs_cons_succ) (tj.getArg! 1) tj.appArg! (mkNatLit (i - j - 1))
-    pf := mkApp6 (mkConst ``Eq.trans [levelOne]) natTy (regsAt tj (i - j)) (regsAt tj.appArg! (i - j - 1))
+    pf := mkApp6 (mkConst ``Eq.trans [Level.one]) natTy (regsAt tj (i - j)) (regsAt tj.appArg! (i - j - 1))
       v step pf
   return some pf
 

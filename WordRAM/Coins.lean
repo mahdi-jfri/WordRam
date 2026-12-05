@@ -277,7 +277,7 @@ theorem measurable_readWord (pos w : ℕ) : Measurable (fun ω => readWord ω po
 
 /-- Any set depending only on a finite coordinate set `S` is `cylinderEvents S`-measurable. -/
 theorem measurableSet_cylinderEvents_of_finite {S : Set ℕ} (hS : S.Finite)
-    {A : Set (ℕ → Bool)} (hA : DependsOn A S) :
+    {A : Set (ℕ → Bool)} (hA : DependsOn (· ∈ A) S) :
     MeasurableSet[cylinderEvents S] A := by
   let _ : Fintype S := hS.fintype
   let T : Set (∀ i : S, Bool) := S.domRestrict '' A
@@ -293,13 +293,13 @@ theorem measurableSet_cylinderEvents_of_finite {S : Set ℕ} (hS : S.Finite)
 
 /-- Any set depending only on a finite coordinate set `S` is measurable. -/
 theorem measurableSet_of_dependsOn_finite {S : Set ℕ} (hS : S.Finite)
-    {A : Set (ℕ → Bool)} (hA : DependsOn A S) :
+    {A : Set (ℕ → Bool)} (hA : DependsOn (· ∈ A) S) :
     MeasurableSet A :=
   cylinderEvents_le_pi _ (measurableSet_cylinderEvents_of_finite hS hA)
 
 /-- Any measurable set depending only on coordinates in `S` is `cylinderEvents S`-measurable. -/
 theorem measurableSet_cylinderEvents_of_dependsOn {S : Set ℕ}
-    {A : Set (ℕ → Bool)} (hm : MeasurableSet A) (hA : DependsOn A S) :
+    {A : Set (ℕ → Bool)} (hm : MeasurableSet A) (hA : DependsOn (· ∈ A) S) :
     MeasurableSet[cylinderEvents S] A := by
   classical
   let proj : (ℕ → Bool) → ℕ → Bool := fun ω i => if i ∈ S then ω i else false
@@ -490,8 +490,8 @@ theorem iIndep_cylinderEvents_of_pairwise_disjoint {ι : Type*} {S : ι → Set 
 
 /-- Measurable sets depending on disjoint coordinate sets are independent under `coins`. -/
 theorem indepSet_of_disjoint {S T : Set ℕ} (hST : Disjoint S T) {A B : Set (ℕ → Bool)}
-    (hmA : MeasurableSet A) (hA : DependsOn A S)
-    (hmB : MeasurableSet B) (hB : DependsOn B T) :
+    (hmA : MeasurableSet A) (hA : DependsOn (· ∈ A) S)
+    (hmB : MeasurableSet B) (hB : DependsOn (· ∈ B) T) :
     IndepSet A B coins :=
   (indep_cylinderEvents_of_disjoint hST).indepSet_of_measurableSet
     (measurableSet_cylinderEvents_of_dependsOn hmA hA)
@@ -500,8 +500,8 @@ theorem indepSet_of_disjoint {S T : Set ℕ} (hST : Disjoint S T) {A B : Set (�
 /-- Under `coins`, a set depending only on bits `< q` and a measurable set depending only on bits
 `≥ q` are independent. -/
 theorem indepSet_lt_ge (q : ℕ) {A B : Set (ℕ → Bool)}
-    (hA : DependsOn A {i | i < q})
-    (hmB : MeasurableSet B) (hB : DependsOn B {i | q ≤ i}) :
+    (hA : DependsOn (· ∈ A) {i | i < q})
+    (hmB : MeasurableSet B) (hB : DependsOn (· ∈ B) {i | q ≤ i}) :
     IndepSet A B coins :=
   indepSet_of_disjoint (S := {i | i < q}) (T := {i | q ≤ i})
     (Set.disjoint_left.mpr fun _ hi₁ hi₂ => absurd (Set.mem_ofPred_eq.mp hi₁)
@@ -509,10 +509,10 @@ theorem indepSet_lt_ge (q : ℕ) {A B : Set (ℕ → Bool)}
     (measurableSet_of_dependsOn_finite (Set.finite_lt_nat q) hA) hA hmB hB
 
 private theorem coins_inter_le_mul_lt_ge (q : ℕ) {A B : Set (ℕ → Bool)}
-    (hA : DependsOn A {i | i < q}) (hB : DependsOn B {i | q ≤ i}) :
+    (hA : DependsOn (· ∈ A) {i | i < q}) (hB : DependsOn (· ∈ B) {i | q ≤ i}) :
     coins (A ∩ B) ≤ coins A * coins B := by
   let s : Finset ℕ := Finset.range q
-  have hBsc : DependsOn B (s : Set ℕ)ᶜ := hB.mono fun i hi => by simpa [s] using hi
+  have hBsc : DependsOn (· ∈ B) (s : Set ℕ)ᶜ := hB.mono fun i hi => by simpa [s] using hi
   obtain ⟨G, hBG, hmG, hGeq⟩ := exists_measurable_superset coins B
   let updatePrefix : (ℕ → Bool) → (Fin q → Bool) → ℕ → Bool :=
     fun ω b i => if h : i < q then b ⟨i, h⟩ else ω i
@@ -526,7 +526,7 @@ private theorem coins_inter_le_mul_lt_ge (q : ℕ) {A B : Set (ℕ → Bool)}
     · simpa [updatePrefix, hi] using measurable_pi_apply i
   have hmG' : MeasurableSet G' :=
     MeasurableSet.iInter fun b => hmG.preimage (hm_upd b)
-  have hG'dep : DependsOn G' {i | q ≤ i} := by
+  have hG'dep : DependsOn (· ∈ G') {i | q ≤ i} := by
     intro ω₁ ω₂ heq
     have hsub : ∀ ω₁ ω₂ : ℕ → Bool, (∀ i, q ≤ i → ω₁ i = ω₂ i) →
         ω₁ ∈ G' → ω₂ ∈ G' := by
@@ -551,7 +551,7 @@ private theorem coins_inter_le_mul_lt_ge (q : ℕ) {A B : Set (ℕ → Bool)}
     exact hBG ((hBsc heq).mp hω)
   have hG'_le : coins G' ≤ coins B := by
     let C : (Fin q → Bool) → Set (ℕ → Bool) := fun b => {ω | ∀ i : Fin q, ω i.1 = b i}
-    have hC_dep : ∀ b, DependsOn (C b) {i | i < q} := by
+    have hC_dep : ∀ b, DependsOn (· ∈ C b) {i | i < q} := by
       intro b ω₁ ω₂ heq
       apply propext
       constructor
@@ -588,7 +588,7 @@ private theorem coins_inter_le_mul_lt_ge (q : ℕ) {A B : Set (ℕ → Bool)}
       intro b
       let Gb : Set (ℕ → Bool) := {ω | updatePrefix ω b ∈ G}
       have hmGb : MeasurableSet Gb := hmG.preimage (hm_upd b)
-      have hGb_dep : DependsOn Gb {i | q ≤ i} := by
+      have hGb_dep : DependsOn (· ∈ Gb) {i | q ≤ i} := by
         intro ω₁ ω₂ heq
         have hupd : updatePrefix ω₁ b = updatePrefix ω₂ b := by
           ext i
@@ -637,10 +637,10 @@ private theorem coins_inter_le_mul_lt_ge (q : ℕ) {A B : Set (ℕ → Bool)}
 /-- Under `coins`, a set depending only on bits `< q` and any set (even non-measurable) depending
 only on bits `≥ q` satisfy `coins (A ∩ B) = coins A * coins B`. -/
 theorem coins_inter_eq_mul_lt_ge (q : ℕ) {A B : Set (ℕ → Bool)}
-    (hA : DependsOn A {i | i < q}) (hB : DependsOn B {i | q ≤ i}) :
+    (hA : DependsOn (· ∈ A) {i | i < q}) (hB : DependsOn (· ∈ B) {i | q ≤ i}) :
     coins (A ∩ B) = coins A * coins B := by
   have hmA : MeasurableSet A := measurableSet_of_dependsOn_finite (Set.finite_lt_nat q) hA
-  have hAc : DependsOn Aᶜ {i | i < q} := fun ω₁ ω₂ heq => propext (not_congr (iff_of_eq (hA heq)))
+  have hAc : DependsOn (· ∈ Aᶜ) {i | i < q} := fun ω₁ ω₂ heq => propext (not_congr (iff_of_eq (hA heq)))
   have h1 : coins (A ∩ B) ≤ coins A * coins B := coins_inter_le_mul_lt_ge q hA hB
   have h2 : coins (Aᶜ ∩ B) ≤ coins Aᶜ * coins B := coins_inter_le_mul_lt_ge q hAc hB
   have hsum_eq : coins A * coins B + coins Aᶜ * coins B = coins B := by

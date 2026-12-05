@@ -292,7 +292,7 @@ theorem msort_meets {w : ℕ} {p : Program} {f mg cp Km Kc : ℕ}
         show xs.length - m = xs.length / 2 by wr_omega, Nat.sub_add_cancel (Nat.div_le_self _ _)]
       wr_omega
     -- the pointers of the second halves fit in a word
-    all_goals simp only [sep_len] at * <;> wr_omega
+    all_goals (simp only [sep_len] at *; wr_omega)
 
 theorem msort_meetsO {w : ℕ} {p : Program} {f mg cp : ℕ}
     (hp : p.procs[f]? = some (msort mg cp f))

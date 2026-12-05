@@ -131,10 +131,10 @@ theorem TriP.runs {w : ℕ} {p : Program} {P : Regs → Assn} {s : Stmt}
     coins {ω | ¬ ∃ o st' k h', Runs w p ω s st o st' k ∧
       (∃ c', (Q o st'.regs * Assn.gc) h' c') ∧ h'.In st'.mem ∧
       (∀ a, h a = none → h' a = none) ∧ (∀ a, h a = none → st'.mem a = st.mem a) ∧
-      WordsOk w st' ∧ (k : ℤ) ≤ c} ≤ δ :=
-  le_trans (measure_mono fun ω hω (he : EndsOk w p ω s Q st (h.rest st.mem) c) =>
-      hω (he.runs hQ hw))
+      WordsOk w st' ∧ (k : ℤ) ≤ c} ≤ δ := by
+  refine le_trans (measure_mono ?_)
     (ht st h (h.rest st.mem) c hP (Heap.disjoint_rest h st.mem) (Heap.in_union_rest hin) hok hw)
+  exact fun ω hω (he : EndsOk w p ω s Q st (h.rest st.mem) c) => hω (he.runs hQ hw)
 
 /-- **Bridge 2.** A procedure that meets a specification except with probability `δ`, with no
 debt in its post, meets the first-layer contract `S.contract w x h₀ c₀` except with probability

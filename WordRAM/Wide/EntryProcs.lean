@@ -213,9 +213,7 @@ theorem wideBuild_meets {w L h D : ℕ} {p : Program} {f putK trW : ℕ}
     sep_step
     sep_apply list_encode_take hcond hinv_1
     sep_run
-    all_goals first
-      | wr_omega
-      | (rw [hkey]; exact buildF_succ hcond)
+    rw [hkey]; exact buildF_succ hcond
   · have hi : i = x.length := by wr_omega
     subst hi
     sep_run

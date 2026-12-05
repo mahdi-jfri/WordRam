@@ -145,7 +145,7 @@ theorem SubLaw.toOuterMeasure_le {w : ℕ} {p : Program} {s : Stmt} {α : Type*}
     coins (⋃ a : E, {ω | ∃ o st' c, Runs w p ω s st o st' c ∧ R st a.1 o st' c})
       ≤ ∑' a : E, coins {ω | ∃ o st' c, Runs w p ω s st o st' c ∧ R st a.1 o st' c} :=
         measure_iUnion_le _
-    _ ≤ ∑' a : E, μ st a.1 := ENNReal.tsum_le_tsum fun a => h st hP a.1
+    _ ≤ ∑' a : E, μ st a.1 := tsum_le_tsum fun a => h st hP a.1
     _ = (μ st).toOuterMeasure E := tsum_subtype_eq_toOuterMeasure (μ st) E
 
 /-- Functional-decoder corollary of `SubLaw.toOuterMeasure_le`: if `decode st o st' c ∈ E` along a
@@ -428,7 +428,7 @@ private theorem normalStepPrefix_spec {w : ℕ} {p : Program} {s : Stmt} {st : S
 
 private theorem tailSucc_dependsOn (w : ℕ) (p : Program) (u : Stmt)
     (q : ℕ) (st₁ : State) (Q : Outcome → State → ℕ → Prop) :
-    DependsOn {ω | q ≤ st₁.pos ∧ ∃ o₂ st₂ c₂, Runs w p ω u st₁ o₂ st₂ c₂ ∧ Q o₂ st₂ c₂}
+    DependsOn (· ∈ {ω | q ≤ st₁.pos ∧ ∃ o₂ st₂ c₂, Runs w p ω u st₁ o₂ st₂ c₂ ∧ Q o₂ st₂ c₂})
       {i | q ≤ i} := by
   intro ω₁ ω₂ heq
   apply propext
@@ -474,7 +474,7 @@ theorem SubLaw.seq_bind {w : ℕ} {p : Program} {s₁ s₂ : Stmt} {α β : Type
     let E : ℕ → State × ℕ → Set (ℕ → Bool) := fun q res =>
       {ω | q ≤ res.1.pos ∧ ∃ o₂ st₂ c₂, Runs w p ω s₂ res.1 o₂ st₂ c₂ ∧ R₂ res.1 b o₂ st₂ c₂}
     have hτ : PrefixDetermined τ := prefixDetermined_normalStepPrefix w p s₁ st (M st a)
-    have hE_dep : ∀ q res, DependsOn (E q res) {i | q ≤ i} :=
+    have hE_dep : ∀ q res, DependsOn (· ∈ E q res) {i | q ≤ i} :=
       fun q res => tailSucc_dependsOn w p s₂ q res.1 fun o₂ st₂ c₂ => R₂ res.1 b o₂ st₂ c₂
     have hE_prob : ∀ ω q res, τ ω = some (q, res) → coins (E q res) ≤ κ st a b := by
       intro ω q res hτ_ω
@@ -515,7 +515,7 @@ theorem SubLaw.seq_bind {w : ℕ} {p : Program} {s₁ s₂ : Stmt} {α β : Type
     _ ≤ ∑' a : α, coins {ω | ∃ st₁ c₁ c₂ o₂ st₂,
           Runs w p ω s₁ st .normal st₁ c₁ ∧ M st a st₁ c₁ ∧
             Runs w p ω s₂ st₁ o₂ st₂ c₂ ∧ R₂ st₁ b o₂ st₂ c₂} := measure_iUnion_le _
-    _ ≤ ∑' a : α, μ₁ st a * κ st a b := ENNReal.tsum_le_tsum hstep
+    _ ≤ ∑' a : α, μ₁ st a * κ st a b := tsum_le_tsum hstep
     _ = ((μ₁ st).bind (κ st)) b := by rw [PMF.bind_apply]
 
 /-- Convenience form of `SubLaw.seq_bind` when early returns of `s₁` cannot witness `R`
@@ -608,7 +608,7 @@ theorem SubLaw.loop_rec {w : ℕ} {p : Program} {e : Expr} {body : Stmt} {γ α 
       coins {ω | ∃ o st' c, Runs w p ω (.loop e body) st o st' c ∧ R st a o st' c} ≤ Law g a := by
     intro n
     induction n using Nat.strong_induction_on with
-    | h n ih =>
+    | ind n ih =>
       rintro g st rfl hInv a
       obtain ⟨v, hv⟩ := heval g st hInv
       by_cases hv0 : v = 0
@@ -656,7 +656,7 @@ theorem SubLaw.loop_rec {w : ℕ} {p : Program} {e : Expr} {body : Stmt} {γ α 
                 ∃ o₂ st₂ c₂, Runs w p ω (.loop e body) res.1 o₂ st₂ c₂ ∧ R res.1 a o₂ st₂ c₂}
             have hτ : PrefixDetermined τ :=
               prefixDetermined_normalStepPrefix w p body st (M g st g')
-            have hE_dep : ∀ q res, DependsOn (E q res) {i | q ≤ i} :=
+            have hE_dep : ∀ q res, DependsOn (· ∈ E q res) {i | q ≤ i} :=
               fun q res => tailSucc_dependsOn w p (.loop e body) q res.1
                 fun o₂ st₂ c₂ => R res.1 a o₂ st₂ c₂
             have hE_prob : ∀ ω q res, τ ω = some (q, res) → coins (E q res) ≤ Law g' a := by
@@ -714,7 +714,7 @@ theorem SubLaw.loop_rec {w : ℕ} {p : Program} {e : Expr} {body : Stmt} {γ α 
                 Runs w p ω body st .normal st₁ c₁ ∧ M g st g' st₁ c₁ ∧
                   Runs w p ω (.loop e body) st₁ o₂ st₂ c₂ ∧ R st₁ a o₂ st₂ c₂} :=
                 measure_iUnion_le _
-          _ ≤ ∑' g' : γ, stepPMF g g' * Law g' a := ENNReal.tsum_le_tsum hstep_g
+          _ ≤ ∑' g' : γ, stepPMF g g' * Law g' a := tsum_le_tsum hstep_g
           _ = ((stepPMF g).bind Law) a := by rw [PMF.bind_apply]
           _ ≤ Law g a := hlaw g ⟨st, hInv, v, hv, hv0⟩ a
   exact fun g st hInv a => hmain (wf g) g st rfl hInv a

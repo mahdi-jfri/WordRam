@@ -187,7 +187,7 @@ def mergeFuel : ℕ → List ι → List ι → List ι
   | _ + 1, [], ys => ys
   | _ + 1, xs, [] => xs
   | f + 1, x :: xs, y :: ys =>
-    if x < y then x :: mergeFuel f xs (y :: ys) else y :: mergeFuel f (x :: xs) ys
+    if compare x y == .lt then x :: mergeFuel f xs (y :: ys) else y :: mergeFuel f (x :: xs) ys
 
 /-- Merge the lists of a list two by two. -/
 def mergePairs : List (List ι) → List (List ι)
@@ -206,7 +206,7 @@ def sortFuel (l : List ι) : List ι := mergeAll 64 (l.map fun x => [x])
 
 /-- Each element is less than the next one. -/
 def strictlySorted : List ι → Bool
-  | a :: b :: l => decide (a < b) && strictlySorted (b :: l)
+  | a :: b :: l => (compare a b == .lt) && strictlySorted (b :: l)
   | _ => true
 
 theorem mergeFuel_perm (f : ℕ) (xs ys : List ι) : (mergeFuel f xs ys).Perm (xs ++ ys) := by
@@ -255,7 +255,7 @@ theorem pairwise_of_strictlySorted : ∀ {l : List ι}, strictlySorted l = true 
   | [], _ => List.Pairwise.nil
   | [_], _ => List.pairwise_singleton _ _
   | a :: b :: l, h => by
-    simp only [strictlySorted, Bool.and_eq_true, decide_eq_true_eq] at h
+    simp only [strictlySorted, Bool.and_eq_true, beq_iff_eq, compare_lt_iff_lt] at h
     have ih := pairwise_of_strictlySorted h.2
     refine List.Pairwise.cons ?_ ih
     intro c hc

@@ -243,10 +243,9 @@ theorem limbsMul_meets {w : ℕ} {p : Program} {f : ℕ} (hp : p.procs[f]? = som
         rw [ha, hxj, hyi']; wr_omega
       sep_run
       all_goals first
-        | wr_omega
         | (rw [hs, ha, hxj, hyi']; rfl)
         | (rw [set_append_drop hPl (by wr_omega), hs, ha, hxj, hyi']
-           simp only [carryRun, rowStep, List.append_assoc]; try rfl)
+           simp only [carryRun, rowStep, List.append_assoc]; rfl)
     · obtain ⟨-, hc, hL⟩ := hrun xs.length le_rfl
       have hPl : ((mulAcc b xs ys i).take i ++
           (carryRun (rowStep b xs (mulAcc b xs ys i) i (ys.getD i 0)) xs.length).1).length =

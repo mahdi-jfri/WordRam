@@ -108,7 +108,7 @@ end EndsOk
 /-- The failure event of a start depends only on the bits from its position on. -/
 theorem dependsOn_not_endsOk (s : Stmt) (Q : Outcome → Regs → Assn) (st : State) (hf : Heap)
     (c : ℤ) :
-    DependsOn {ω | ¬ EndsOk w p ω s Q st hf c} {i | st.pos ≤ i} := by
+    DependsOn (· ∈ {ω | ¬ EndsOk w p ω s Q st hf c}) {i | st.pos ≤ i} := by
   intro ω₁ ω₂ heq
   apply propext
   constructor
@@ -148,7 +148,7 @@ probability at most `δ`. -/
 theorem coins_bind {X : Type*} (pos : X → ℕ) (F : (ℕ → Bool) → X → Prop)
     (huniq : ∀ ω x y, F ω x → F ω y → x = y)
     (hkeep : ∀ ω ω' x, F ω x → (∀ i < pos x, ω' i = ω i) → F ω' x)
-    (G : X → Set (ℕ → Bool)) (hG : ∀ x, DependsOn (G x) {i | pos x ≤ i}) {δ : ENNReal}
+    (G : X → Set (ℕ → Bool)) (hG : ∀ x, DependsOn (· ∈ G x) {i | pos x ≤ i}) {δ : ENNReal}
     (hδ : ∀ ω x, F ω x → coins (G x) ≤ δ) :
     coins {ω | ∃ x, F ω x ∧ ω ∈ G x} ≤ δ := by
   classical
@@ -172,7 +172,7 @@ theorem coins_bind {X : Type*} (pos : X → ℕ) (F : (ℕ → Bool) → X → P
     obtain ⟨rfl, hFx⟩ := hτ_some ω q x hω
     exact hτ_of ω' x (hkeep ω ω' x hFx heq)
   let E : ℕ → X → Set (ℕ → Bool) := fun q x => {ω | q = pos x ∧ ω ∈ G x}
-  have hE_dep : ∀ q x, DependsOn (E q x) {i | q ≤ i} := by
+  have hE_dep : ∀ q x, DependsOn (· ∈ E q x) {i | q ≤ i} := by
     intro q x ω₁ ω₂ heq
     apply propext
     constructor
@@ -260,8 +260,8 @@ theorem of_imp {s' : Stmt} {P P' : Regs → Assn} {Q Q' : Outcome → Regs → A
     TriP w p P' s' Q' δ := by
   intro st h hf c hP hd hin hok hw
   obtain ⟨st₁, h₁, hf₁, c₁, hP₁, hd₁, hin₁, hok₁, hw₁, himp⟩ := himp st h hf c hP hd hin hok hw
-  exact le_trans (measure_mono fun ω hω h' => hω (himp ω h'))
-    (ht st₁ h₁ hf₁ c₁ hP₁ hd₁ hin₁ hok₁ hw₁)
+  refine le_trans (measure_mono ?_) (ht st₁ h₁ hf₁ c₁ hP₁ hd₁ hin₁ hok₁ hw₁)
+  exact fun ω hω h' => hω (himp ω h')
 
 /-- **From `Tri`.** A triple for every sequence fails with probability `0`. -/
 theorem of_tri {P : Regs → Assn} {Q : Outcome → Regs → Assn} (ht : Tri w p P s Q) :

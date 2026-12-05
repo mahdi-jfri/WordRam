@@ -180,7 +180,7 @@ private theorem normalRunPrefix_spec {w : ℕ} {p : Program} {s : Stmt} {st : St
 
 private theorem tailRunFail_dependsOn (w : ℕ) (p : Program) (u : Stmt)
     (q : ℕ) (st₁ : State) (Q : Outcome → State → ℕ → Prop) :
-    DependsOn {ω | q ≤ st₁.pos ∧ ¬ ∃ o₂ st₂ c₂, Runs w p ω u st₁ o₂ st₂ c₂ ∧ Q o₂ st₂ c₂}
+    DependsOn (· ∈ {ω | q ≤ st₁.pos ∧ ¬ ∃ o₂ st₂ c₂, Runs w p ω u st₁ o₂ st₂ c₂ ∧ Q o₂ st₂ c₂})
       {i | q ≤ i} := by
   intro ω₁ ω₂ heq
   apply propext
@@ -211,7 +211,7 @@ theorem ProbTriple.seq {w : ℕ} {p : Program} {s t : Stmt}
       ¬ ∃ o₂ st₂ c₂, Runs w p ω t res.1 o₂ st₂ c₂ ∧ Q st o₂ st₂ (res.2 + c₂ + 1)}
   have hτ : PrefixDetermined τ :=
     prefixDetermined_normalRunPrefix w p s st (fun st₁ c₁ => Q₁ st .normal st₁ c₁)
-  have hE_dep : ∀ q res, DependsOn (E q res) {i | q ≤ i} :=
+  have hE_dep : ∀ q res, DependsOn (· ∈ E q res) {i | q ≤ i} :=
     fun q res => tailRunFail_dependsOn w p t q res.1 fun o₂ st₂ c₂ => Q st o₂ st₂ (res.2 + c₂ + 1)
   have hE_prob : ∀ ω q res, τ ω = some (q, res) → coins (E q res) ≤ δ₂ := by
     intro ω q res hτ_ω
@@ -425,7 +425,7 @@ theorem ProbTriple.loop {w : ℕ} {p : Program} {e : Expr} {body : Stmt}
           ¬ ∃ o₂ st₂ c₂, Runs w p ω (.loop e body) res.1 o₂ st₂ c₂ ∧ Q res.1 o₂ st₂ c₂}
       have hτ : PrefixDetermined τ :=
         prefixDetermined_normalRunPrefix w p body st (fun st₁ c₁ => M st .normal st₁ c₁)
-      have hE_dep : ∀ q res, DependsOn (E q res) {i | q ≤ i} :=
+      have hE_dep : ∀ q res, DependsOn (· ∈ E q res) {i | q ≤ i} :=
         fun q res => tailRunFail_dependsOn w p (.loop e body) q res.1 (Q res.1)
       have hE_prob : ∀ ω q res, τ ω = some (q, res) → coins (E q res) ≤ (T : ENNReal) * δ := by
         intro ω q res hτ_ω

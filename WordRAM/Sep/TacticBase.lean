@@ -1151,7 +1151,7 @@ meta def trySideCore (g : MVarId) : TacticM Bool := do
   if ← runTac g (← `(tactic| sep_omega)) then return true
   if relNumGoal t then
     if ← withTheReader Core.Context
-        (fun ctx => { ctx with options := ctx.options.setBool `wordram.sepCascade false })
+        (fun ctx => ctx.setOptions (ctx.options.setBool `wordram.sepCascade false))
         (runTac g (← `(tactic| sep_assumption))) then return true
   if t.containsConst (· == ``List.length) then
     if ← runTac g (← `(tactic| (simp only [sep_len] at * <;> sep_omega))) then return true
@@ -1218,7 +1218,7 @@ meta def trySideCore (g : MVarId) : TacticM Bool := do
 /-- Run `trySideCore` with `wordram.sepCascade` enabled. -/
 meta def trySide (g : MVarId) : TacticM Bool :=
   withTheReader Core.Context
-    (fun ctx => { ctx with options := ctx.options.setBool `wordram.sepCascade true })
+    (fun ctx => ctx.setOptions (ctx.options.setBool `wordram.sepCascade true))
     (trySideCore g)
 
 end SepImpl

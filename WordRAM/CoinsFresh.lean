@@ -70,7 +70,7 @@ private def prefixCyl (q : ℕ) (b : Fin q → Bool) : Set (ℕ → Bool) :=
   {ω | ∀ i : Fin q, ω i.1 = b i}
 
 private theorem prefixCyl_dependsOn (q : ℕ) (b : Fin q → Bool) :
-    DependsOn (prefixCyl q b) {i | i < q} := by
+    DependsOn (· ∈ prefixCyl q b) {i | i < q} := by
   intro ω₁ ω₂ heq
   apply propext
   constructor
@@ -88,7 +88,7 @@ bits `≥ q` with `coins (E q x) ≤ δ` whenever `τ` can produce `(q, x)`, the
 has measure at most `coins {ω | (τ ω).isSome} * δ`. -/
 theorem coins_fresh_bits_mul {α : Type*} (τ : (ℕ → Bool) → Option (ℕ × α))
     (hτ : PrefixDetermined τ) (E : ℕ → α → Set (ℕ → Bool))
-    (hE_dep : ∀ q x, DependsOn (E q x) {i | q ≤ i})
+    (hE_dep : ∀ q x, DependsOn (· ∈ E q x) {i | q ≤ i})
     {δ : ENNReal}
     (hE_prob : ∀ ω q x, τ ω = some (q, x) → coins (E q x) ≤ δ) :
     coins {ω | ∃ q x, τ ω = some (q, x) ∧ ω ∈ E q x} ≤
@@ -159,7 +159,7 @@ theorem coins_fresh_bits_mul {α : Type*} (τ : (ℕ → Bool) → Option (ℕ �
         congr 1 with p
         exact coins_inter_eq_mul_lt_ge p.1.1 (prefixCyl_dependsOn _ _) (hE_dep _ _)
     _ ≤ ∑' p : {p : I // good p}, coins (piece p) * δ := by
-        refine ENNReal.tsum_le_tsum fun p => ?_
+        refine tsum_le_tsum fun p => ?_
         gcongr
         exact hE_prob (prefixExtend p.1.1 p.1.2) p.1.1 (val p) (hval p)
     _ = (∑' p : {p : I // good p}, coins (piece p)) * δ := ENNReal.tsum_mul_right
@@ -170,7 +170,7 @@ on bits `≥ q` with `coins (E q x) ≤ δ` whenever `τ` can produce `(q, x)`, 
 `coins {ω | ∃ q x, τ ω = some (q, x) ∧ ω ∈ E q x} ≤ δ`. -/
 theorem coins_fresh_bits {α : Type*} (τ : (ℕ → Bool) → Option (ℕ × α))
     (hτ : PrefixDetermined τ) (E : ℕ → α → Set (ℕ → Bool))
-    (hE_dep : ∀ q x, DependsOn (E q x) {i | q ≤ i})
+    (hE_dep : ∀ q x, DependsOn (· ∈ E q x) {i | q ≤ i})
     {δ : ENNReal}
     (hE_prob : ∀ ω q x, τ ω = some (q, x) → coins (E q x) ≤ δ) :
     coins {ω | ∃ q x, τ ω = some (q, x) ∧ ω ∈ E q x} ≤ δ := by
@@ -191,7 +191,7 @@ theorem coins_fresh_bits_shift_mul {α : Type*} (τ : (ℕ → Bool) → Option 
     coins {ω | ∃ q x, τ ω = some (q, x) ∧ (fun i => ω (q + i)) ∈ F q x} ≤
       coins {ω | (τ ω).isSome} * δ := by
   let E : ℕ → α → Set (ℕ → Bool) := fun q x => {ω | (fun i => ω (q + i)) ∈ F q x}
-  have hE_dep : ∀ q x, DependsOn (E q x) {i | q ≤ i} := by
+  have hE_dep : ∀ q x, DependsOn (· ∈ E q x) {i | q ≤ i} := by
     intro q x ω₁ ω₂ heq
     have hshift : (fun i => ω₁ (q + i)) = (fun i => ω₂ (q + i)) := by
       ext i
