@@ -13,3 +13,15 @@ rev = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
 
 [[lean_lib]]
 name = "WordRAM"
+
+# cslib-frontier, for the statements that relate this model to its word RAM
+# (`Cslib.WordRAM`). The commit is the head of its branch `release-v4.36.0`, which uses the same
+# Lean, Mathlib and dependencies as this package.
+[[require]]
+name = "cslib-frontier"
+git = "https://github.com/cslib-community/cslib-frontier.git"
+rev = "3edaa3ebf95cb6efbcf06b44c874b0aa74d90b6c"
+
+# The simulations between this model and the word RAM of cslib-frontier.
+[[lean_lib]]
+name = "WordRAMCslib"
